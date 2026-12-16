@@ -1,0 +1,12 @@
+# macOS / Python 缓存
+.DS_Store
+__pycache__/
+*.pyc
+
+# 大体积渲染音视频（可由源码和脚本重渲生成，避免触发 GitHub 文件限制）
+*.mp4
+*.wav
+
+# 审片中间帧与废弃初稿
+*/review/
+ep02-sunk-cost/

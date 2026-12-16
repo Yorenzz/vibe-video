@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>七大认知陷阱 · 合集封面</title>
+<style>
+@font-face{font-family:"VK Serif";src:url("engine/fonts/NotoSerifSC-VF.ttf");font-weight:200 900}
+@font-face{font-family:"VK Sans"; src:url("engine/fonts/NotoSansSC-VF.ttf"); font-weight:100 900}
+@font-face{font-family:"VK Latin";src:url("engine/fonts/CormorantGaramond.ttf");font-weight:300 700;font-style:normal;font-feature-settings:"lnum" 1}
+@font-face{font-family:"VK Mono"; src:url("engine/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="cover"></canvas>
+<script src="engine/vk.js"></script>
+<script>
+(function () {
+'use strict';
+const { clamp, rng, rgba } = VK;
+
+const COL = {
+  bgDeep: '#120D0A',
+  bgCenter: '#231913',
+  paper: '#EAE1CE',
+  paperWarm: '#F3EBDA',
+  grid: '#CFC2A6',
+  ink: '#211812',
+  inkSub: '#5A4A38',
+  goldHi: '#FFF1CC',
+  gold: '#E5BC66',
+  goldMid: '#C39445',
+  goldDark: '#7C5720',
+  red: '#C83520',
+  redBright: '#FC593F',
+};
+
+const FONTS = {
+  serif: ['700', '"VK Serif"'], serifm: ['500', '"VK Serif"'], serifh: ['900', '"VK Serif"'],
+  sans: ['700', '"VK Sans"'], sansm: ['500', '"VK Sans"'], sansr: ['400', '"VK Sans"'], sansh: ['900', '"VK Sans"'],
+  latin: ['400', '"VK Latin","VK Serif"'], latinm: ['600', '"VK Latin","VK Serif"'],
+  mono: ['500', '"VK Mono","VK Sans"'], monor: ['400', '"VK Mono","VK Sans"'],
+};
+
+class MiniFrame {
+  constructor(ctx, w, h) { this.x = ctx; this.w = w; this.h = h; }
+  g(o, fn) {
+    const x = this.x; x.save();
+    if (o.a != null) x.globalAlpha *= clamp(o.a);
+    if (o.at) x.translate(o.at[0], o.at[1]);
+    if (o.rot) x.rotate(o.rot);
+    if (o.s != null) { const s = Array.isArray(o.s) ? o.s : [o.s, o.s]; x.scale(s[0], s[1]); }
+    fn(); x.restore();
+  }
+  glow(px, py, r, color = '#fff', a = 1) {
+    if (a <= 0 || r <= 0) return;
+    const x = this.x; x.save(); x.globalCompositeOperation = 'lighter';
+    const gr = x.createRadialGradient(px, py, 0, px, py, r);
+    gr.addColorStop(0, rgba(color, a));
+    gr.addColorStop(.32, rgba(color, a * .42));
+    gr.addColorStop(1, rgba(color, 0));
+    x.fillStyle = gr;
+    x.fillRect(px - r, py - r, r * 2, r * 2);
+    x.restore();
+  }
+  _paint(o) {
+    const x = this.x;
+    if (o.fill) {
+      x.save();
+      x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill;
+      if (o.glow && !o.color) { x.shadowColor = rgba(o.glowColor || o.fill, .85); x.shadowBlur = o.glow; }
+      x.fill(); x.restore();
+    }
+    if (o.color) {
+      x.save();
+      x.lineWidth = o.w == null ? 2 : o.w;
+      x.strokeStyle = typeof o.color === 'string' ? rgba(o.color, o.a == null ? 1 : o.a) : o.color;
+      x.lineCap = o.cap || 'round';
+      x.lineJoin = o.join || 'round';
+      x.setLineDash(o.dash || []);
+      if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color, .85); x.shadowBlur = o.glow; }
+      x.stroke(); x.restore();
+    }
+  }
+  line(x1, y1, x2, y2, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); this._paint(o); x.restore(); }
+  arc(cx, cy, r, a0, a1, o = {}) { const x = this.x; x.save(); x.beginPath(); x.arc(cx, cy, r, a0, a1); this._paint(o); x.restore(); }
+  poly(pts, o = {}) {
+    const x = this.x; x.save(); x.beginPath();
+    x.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]);
+    if (o.close) x.closePath();
+    this._paint(o); x.restore();
+  }
+  circle(cx, cy, r, o = {}) { this.ellipse(cx, cy, r, r, o); }
+  ellipse(cx, cy, rx, ry, o = {}) { const x = this.x; x.save(); x.beginPath(); x.ellipse(cx, cy, rx, ry, o.rot || 0, 0, Math.PI * 2); this._paint(o); x.restore(); }
+  rect(px, py, w, h, o = {}) { const x = this.x; x.save(); x.beginPath(); if (o.r) x.roundRect(px, py, w, h, o.r); else x.rect(px, py, w, h); this._paint(o); x.restore(); }
+  grad(x0, y0, x1, y1, stops) { const g = this.x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  rgrad(cx, cy, r0, r1, stops) { const g = this.x.createRadialGradient(cx, cy, r0, cx, cy, r1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  text(str, px, py, o = {}) {
+    const a = o.a == null ? 1 : o.a; if (a <= 0 || !str) return;
+    const x = this.x; x.save();
+    const f = FONTS[o.font || 'sans'] || FONTS.sans, s = o.size || 48;
+    x.font = `${f[0]} ${s}px ${f[1]}`; x.letterSpacing = (o.track || 0) + 'px'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    const w = x.measureText(str).width - (o.track || 0), al = o.align || 'c';
+    const lx = al === 'c' ? px - w / 2 : al === 'r' ? px - w : px;
+    x.globalAlpha *= clamp(a);
+    if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color || '#fff', .78); x.shadowBlur = o.glow; }
+    else if (o.shadow) { x.shadowColor = rgba('#000', o.shadow); x.shadowBlur = o.shadowBlur || 16; x.shadowOffsetY = o.shadowY || 4; }
+    x.fillStyle = o.grad ? this.grad(0, py - s * .52, 0, py + s * .52, o.grad) : rgba(o.color || '#fff', 1);
+    x.fillText(str, lx, py); x.restore();
+  }
+}
+
+function drawPaper(fr, bx, by, bw, bh) {
+  fr.rect(bx + 14, by + 18, bw, bh, { r: 8, fill: '#0A0604', a: .52 });
+  fr.rect(bx, by, bw, bh, { r: 6, fill: COL.paper, color: '#BDAC8A', w: 3 });
+  for (let x = bx + 56; x < bx + bw; x += 56) fr.line(x, by + 14, x, by + bh - 14, { w: 1, color: COL.grid, a: .36 });
+  for (let y = by + 56; y < by + bh; y += 56) fr.line(bx + 14, y, bx + bw - 14, y, { w: 1, color: COL.grid, a: .36 });
+  fr.rect(bx + 22, by + 20, bw - 44, bh - 40, { color: '#9E9074', w: 1.5, a: .7 });
+  [[bx + 26, by + 24], [bx + bw - 26, by + 24], [bx + 26, by + bh - 24], [bx + bw - 26, by + bh - 24]].forEach(([px, py]) => {
+    fr.circle(px + 2, py + 3, 9, { fill: '#000', a: .26 });
+    fr.circle(px, py, 8, { fill: '#B58E4A', color: '#6E5020', w: 1.5 });
+  });
+}
+
+function drawGrain(ctx, w, h, seed = 20261216) {
+  const r = rng(seed);
+  const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+  const gx = c.getContext('2d'), im = gx.createImageData(320, 180);
+  for (let i = 0; i < im.data.length; i += 4) {
+    const v = 128 + (r() - .5) * 86;
+    im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255;
+  }
+  gx.putImageData(im, 0, 0);
+  ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .045;
+  ctx.drawImage(c, 0, 0, w, h); ctx.restore();
+}
+
+function drawFourPointStar(fr, cx, cy, r, inner, color = COL.goldHi, a = .9) {
+  const pts = [];
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4 - Math.PI / 2;
+    const rad = i % 2 === 0 ? r : inner;
+    pts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad]);
+  }
+  fr.poly(pts, { close: true, fill: color, a });
+}
+
+function drawCollectionHeader(fr, cx, topY, scale = 1) {
+  fr.g({ at: [cx, topY], s: scale }, () => {
+    fr.line(-236, 0, -166, 0, { w: 2, color: '#9E7D44', a: .85 });
+    fr.line(166, 0, 236, 0, { w: 2, color: '#9E7D44', a: .85 });
+    fr.text('夜航船 · 原创合集', 0, 0, { font: 'sansh', size: 29, color: COL.gold, track: 3.5, glow: 14, glowColor: '#A8742B' });
+
+    const total = 7, boxW = 34, gap = 7, barW = total * boxW + (total - 1) * gap;
+    const startX = -barW / 2 - 88;
+    for (let i = 0; i < total; i++) {
+      const bx = startX + i * (boxW + gap);
+      fr.rect(bx, 42, boxW, 13, {
+        r: 4,
+        fill: COL.gold,
+        color: '#FFF0C4',
+        w: 1.7,
+        glow: 11, glowColor: COL.gold,
+      });
+    }
+    fr.text('全 7 集 · 典藏版', startX + barW + 20, 48.5, { font: 'sans', size: 20, color: '#EBD39D', align: 'l', track: 1.5 });
+  });
+}
+
+const EPISODES = [
+  { no: '01', name: '幸存者偏差' },
+  { no: '02', name: '沉没成本' },
+  { no: '03', name: '锚定效应' },
+  { no: '04', name: '巴纳姆效应' },
+  { no: '05', name: '证实偏差' },
+  { no: '06', name: '达克效应' },
+  { no: '07', name: '损失厌恶' },
+];
+
+/**
+ * 绘制「认知迷宫星盘」主视觉图形
+ * theme: 'dark' (1:1 深胡桃底) | 'paper' (4:3 / 16:9 羊皮纸档案底)
+ */
+function drawCognitiveAstrolabe(fr, cx, cy, sc = 1, opts = {}) {
+  const isDark = opts.theme === 'dark';
+  const ringMain = isDark ? COL.gold : '#6B4D24';
+  const ringSub = isDark ? '#9A7437' : '#9B835B';
+  const mazeCol = isDark ? '#EAD49B' : '#322419';
+  const mazeSub = isDark ? '#A78449' : '#7D684A';
+  const nodeBg = isDark ? '#1A120D' : '#261C14';
+  const nodeBorder = isDark ? COL.goldHi : '#C69747';
+  const nodeTxt = isDark ? COL.goldHi : '#F8E7BA';
+
+  const nodeCoords = [];
+
+  fr.g({ at: [cx, cy], s: sc }, () => {
+    // 背景微光 / 底盘阴影
+    if (isDark) {
+      fr.glow(0, 0, 250, '#B88234', .16);
+      fr.circle(0, 0, 178, { fill: '#150F0B', a: .82 });
+    } else {
+      fr.circle(0, 0, 186, { fill: '#DFD2B8', a: .72 });
+      fr.circle(0, 0, 178, { fill: '#E7DCC4', a: .9 });
+    }
+
+    // 外层微弱星轨弧线
+    [
+      [212, -0.75, 0.22],
+      [216, 1.48, 2.55],
+      [210, -2.55, -1.62],
+    ].forEach(([r, a0, a1]) => {
+      fr.arc(0, 0, r, a0, a1, { color: ringSub, w: 1.5, a: isDark ? .38 : .42 });
+    });
+
+    // 外层双环 + 60 格精密罗盘刻度
+    fr.circle(0, 0, 194, { color: ringMain, w: 2.6, a: isDark ? .85 : .9 });
+    fr.circle(0, 0, 174, { color: ringSub, w: 1.5, a: isDark ? .65 : .72 });
+    for (let i = 0; i < 60; i++) {
+      const ang = (i * Math.PI * 2) / 60 - Math.PI / 2;
+      const major = i % 5 === 0;
+      const r0 = major ? 176 : 184;
+      const r1 = 192;
+      fr.line(Math.cos(ang) * r0, Math.sin(ang) * r0, Math.cos(ang) * r1, Math.sin(ang) * r1, {
+        color: ringMain,
+        w: major ? 2.0 : 1.1,
+        a: major ? (isDark ? .75 : .78) : (isDark ? .35 : .42),
+      });
+    }
+
+    // 7 条极淡的黄金分割参考线（连通外环节点与内环迷宫）
+    for (let i = 0; i < 7; i++) {
+      const ang = (i * Math.PI * 2) / 7 - Math.PI / 2;
+      fr.line(Math.cos(ang) * 62, Math.sin(ang) * 62, Math.cos(ang) * 168, Math.sin(ang) * 168, {
+        color: ringSub, w: 1.3, dash: [4, 5], a: isDark ? .42 : .48,
+      });
+    }
+
+    // 中层 3 圈错落开口的认知迷宫同心弧
+    const mazeRings = [
+      { r: 146, w: 4.5, segs: [[-1.32, -0.34], [0.06, 1.02], [1.44, 2.52], [2.94, 4.38]] },
+      { r: 118, w: 4.2, segs: [[-0.86, 0.36], [0.84, 2.04], [2.52, 3.68], [4.16, 4.98]] },
+      { r: 90,  w: 3.8, segs: [[-1.78, -0.78], [-0.26, 1.18], [1.72, 2.94], [3.44, 4.18]] },
+    ];
+    mazeRings.forEach((mr, idx) => {
+      mr.segs.forEach(([a0, a1]) => {
+        fr.arc(0, 0, mr.r, a0, a1, {
+          color: idx % 2 === 0 ? mazeCol : mazeSub,
+          w: mr.w,
+          a: isDark ? .88 : .9,
+        });
+      });
+    });
+
+    // 迷宫径向暗门短桥（形成真正的同心迷宫结构）
+    [
+      [118, 146, -0.34],
+      [118, 146, 1.44],
+      [118, 146, 2.94],
+      [90,  118, 0.36],
+      [90,  118, 2.04],
+      [90,  118, -0.78],
+      [62,  90,  1.18],
+      [62,  90,  -1.78],
+    ].forEach(([r0, r1, ang]) => {
+      fr.line(Math.cos(ang) * r0, Math.sin(ang) * r0, Math.cos(ang) * r1, Math.sin(ang) * r1, {
+        color: mazeSub, w: 3.4, a: isDark ? .75 : .78,
+      });
+    });
+
+    // 迷宫内圈与中央「棱镜之眼 / 盲点红芯」
+    fr.circle(0, 0, 62, { color: ringMain, w: 2.2, a: isDark ? .82 : .88 });
+    fr.poly([[0, -52], [52, 0], [0, 52], [-52, 0]], {
+      close: true,
+      fill: isDark ? '#1E140E' : '#281E17',
+      color: isDark ? COL.goldHi : '#C69747',
+      w: 2.4,
+    });
+    // 瞳孔椭圆外框
+    fr.ellipse(0, 0, 31, 18, { color: isDark ? '#EBD39D' : '#E7C477', w: 2.0, a: .88 });
+    // 十字对准准星
+    fr.line(-24, 0, -13, 0, { color: COL.redBright, w: 1.8, a: .85 });
+    fr.line(13, 0, 24, 0, { color: COL.redBright, w: 1.8, a: .85 });
+    fr.line(0, -24, 0, -13, { color: COL.redBright, w: 1.8, a: .85 });
+    fr.line(0, 13, 0, 24, { color: COL.redBright, w: 1.8, a: .85 });
+
+    // 中心朱红「认知盲点」焦点
+    fr.glow(0, 0, 44, COL.redBright, isDark ? .82 : .55);
+    fr.circle(0, 0, 10.5, { fill: COL.redBright, color: '#FFD8BF', w: 1.5 });
+    fr.circle(0, 0, 4.2, { fill: '#FFF2CC', a: .95 });
+
+    // 外圈 7 枚等分鎏金编号节点 (01 - 07)
+    for (let i = 0; i < 7; i++) {
+      const ang = (i * Math.PI * 2) / 7 - Math.PI / 2;
+      const nx = Math.cos(ang) * 184;
+      const ny = Math.sin(ang) * 184;
+      nodeCoords.push([cx + nx * sc, cy + ny * sc, ang]);
+
+      fr.circle(nx, ny, 20, { fill: nodeBg, color: nodeBorder, w: 2.2 });
+      fr.text(EPISODES[i].no, nx, ny + 0.5, {
+        font: 'mono', size: 17, color: nodeTxt, track: 0.5,
+      });
+    }
+  });
+
+  return nodeCoords;
+}
+
+/** 绘制羊皮纸上的 7 集引线与档案铭牌卡片（用于 4:3 和 16:9） */
+function drawArchiveCallouts(fr, nodeCoords, specs, cardW, cardH, fontSize) {
+  specs.forEach((sp, i) => {
+    const [nx, ny] = nodeCoords[i];
+    const [px, py, side] = sp;
+    // side 决定引线接入铭牌哪一侧：'b'下, 't'上, 'l'左, 'r'右
+    let ax = px, ay = py;
+    if (side === 'b') ay = py + cardH / 2;
+    else if (side === 't') ay = py - cardH / 2;
+    else if (side === 'l') ax = px - cardW / 2;
+    else if (side === 'r') ax = px + cardW / 2;
+
+    // 计算节点外缘微偏移（避免线压进 01-07 圆圈里）
+    const dx = ax - nx, dy = ay - ny;
+    const len = Math.hypot(dx, dy) || 1;
+    const sx = nx + (dx / len) * 20;
+    const sy = ny + (dy / len) * 20;
+
+    // 折线引导（按节点与铭牌间距自适应折点，避免贴边小折返）
+    if (side === 'l' || side === 'r') {
+      const mx = sx + (ax - sx) * 0.45;
+      fr.poly([[sx, sy], [mx, ay], [ax, ay]], { color: '#7D6239', w: 2.1, a: .88 });
+    } else {
+      fr.line(sx, sy, ax, ay, { color: '#7D6239', w: 2.1, a: .88 });
+    }
+    fr.circle(ax, ay, 4.2, { fill: COL.red, color: COL.paperWarm, w: 1.2 });
+
+    // 档案铭牌卡片
+    const bx = px - cardW / 2, by = py - cardH / 2;
+    fr.rect(bx + 3, by + 5, cardW, cardH, { r: 8, fill: '#1E150F', a: .18 });
+    fr.rect(bx, by, cardW, cardH, { r: 8, fill: '#261C14', color: '#B88E4A', w: 2.0 });
+
+    // 左侧小徽章编号块 + 主题名
+    const badgeW = 40;
+    fr.rect(bx + 7, by + 7, badgeW, cardH - 14, { r: 5, fill: '#3A2A1E', color: '#8C6730', w: 1 });
+    fr.text(EPISODES[i].no, bx + 7 + badgeW / 2, py + 0.5, {
+      font: 'mono', size: fontSize - 3, color: COL.goldHi,
+    });
+    fr.text(EPISODES[i].name, bx + 7 + badgeW + (cardW - 7 - badgeW) / 2, py + 0.5, {
+      font: 'sans', size: fontSize, color: '#F5ECE0', track: 0.8,
+    });
+  });
+}
+
+/* ---------- 1:1 抖音合集封面（1080×1080） ---------- */
+function render1x1(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  const cx = W / 2;
+
+  // 深胡桃放射暗调背景 + 极淡建筑横线纹理
+  const bg = fr.rgrad(cx, H * .36, 40, W * .75, [
+    [0, '#261B14'],
+    [.55, '#17100C'],
+    [1, '#0D0907'],
+  ]);
+  fr.rect(0, 0, W, H, { fill: bg });
+  for (let i = 0; i < 14; i++) fr.rect(0, i * 82, W, 3, { fill: '#0A0705', a: .42 });
+
+  // 典藏外框与四角黄铜钉
+  fr.rect(36, 36, W - 72, H - 72, { r: 10, color: '#9E7B42', w: 2.2, a: .68 });
+  fr.rect(50, 50, W - 100, H - 100, { r: 6, color: '#5E4623', w: 1.3, a: .5 });
+  [[62, 62], [W - 62, 62], [62, H - 62], [W - 62, H - 62]].forEach(([px, py]) => {
+    fr.circle(px, py, 6.5, { fill: '#B58E4A', color: '#4A3415', w: 1.4 });
+  });
+
+  // 顶部频道合集标识
+  fr.line(210, 108, 354, 108, { w: 2, color: '#9E7D44', a: .8 });
+  fr.line(726, 108, 870, 108, { w: 2, color: '#9E7D44', a: .8 });
+  fr.text('夜航船 · 原创合集', cx, 108, { font: 'sansh', size: 28, color: COL.gold, track: 3.5, glow: 14, glowColor: '#A8742B' });
+
+  // 中上部核心视觉：认知迷宫星盘（大尺寸、缩略图清晰）
+  drawFourPointStar(fr, 232, 224, 10, 3, COL.goldHi, .72);
+  drawFourPointStar(fr, 848, 224, 10, 3, COL.goldHi, .72);
+  drawFourPointStar(fr, 212, 488, 7.5, 2.2, COL.gold, .52);
+  drawFourPointStar(fr, 868, 488, 7.5, 2.2, COL.gold, .52);
+  drawCognitiveAstrolabe(fr, cx, 368, 1.0, { theme: 'dark' });
+
+  // 主标题（超大鎏金思源宋体）
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('七大认知陷阱', cx, 668, { font: 'serifh', size: 128, track: 6, grad: gold, glow: 28, glowColor: '#A8742B' });
+
+  // 细金线装饰分隔
+  fr.line(235, 748, cx - 18, 748, { w: 1.8, color: '#8A6732', a: .85 });
+  fr.line(cx + 18, 748, 845, 748, { w: 1.8, color: '#8A6732', a: .85 });
+  fr.circle(cx, 748, 4.8, { fill: COL.redBright, color: '#FFF0C4', w: 1 });
+
+  // 一句话直击痛点副标
+  fr.text('大脑的 7 个出厂 BUG', cx, 808, { font: 'sansh', size: 42, color: '#F5EDE0', track: 2, shadow: .65 });
+
+  // 底部 7 格全亮系列进度条（单行居中对称）
+  const boxW = 36, gap = 8, barW = 7 * boxW + 6 * gap; // 300
+  const labelW = 196;
+  const totalW = barW + 22 + labelW;
+  const barStartX = cx - totalW / 2;
+  for (let i = 0; i < 7; i++) {
+    const bx = barStartX + i * (boxW + gap);
+    fr.rect(bx, 882, boxW, 14, {
+      r: 4, fill: COL.gold, color: '#FFF0C4', w: 1.6, glow: 12, glowColor: COL.gold,
+    });
+  }
+  fr.text('全 7 集 · 典藏合集', barStartX + barW + 22, 889, { font: 'sans', size: 22, color: '#EBD39D', align: 'l', track: 1.5 });
+
+  // 英文底注
+  fr.text('SEVEN COGNITIVE TRAPS · VOL. 01–07', cx, 962, { font: 'monor', size: 17, color: '#8A7B68', track: 3 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .42, W / 2, H / 2, W * .72);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.44)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H, 20261217);
+}
+
+/* ---------- 4:3 横版合集封面（1440×1080） ---------- */
+function render4x3(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  fr.rect(0, 0, W, H, { fill: '#1C130E' });
+  for (let i = 0; i < 14; i++) fr.rect(0, i * 82, W, 3, { fill: '#120C08', a: .42 });
+
+  // 左羊皮纸档案板（严格对齐第 1/2 集位置与框线）
+  drawPaper(fr, 42, 42, 794, 996);
+  fr.text('COGNITIVE TRAPS ARCHIVE · VOL. 01–07', 82, 86, { font: 'monor', size: 16, color: '#6E624D', align: 'l', track: 2 });
+
+  const pCx = 439, pCy = 538, sc = 0.72;
+  const nodeCoords = drawCognitiveAstrolabe(fr, pCx, pCy, sc, { theme: 'paper' });
+  const calloutSpecs4x3 = [
+    [439, 198, 'b'], // 01 幸存者偏差
+    [688, 326, 'l'], // 02 沉没成本
+    [702, 568, 'l'], // 03 锚定效应
+    [640, 842, 't'], // 04 巴纳姆效应
+    [238, 842, 't'], // 05 证实偏差
+    [176, 568, 'r'], // 06 达克效应
+    [190, 326, 'r'], // 07 损失厌恶
+  ];
+  drawArchiveCallouts(fr, nodeCoords, calloutSpecs4x3, 184, 52, 20);
+  fr.text('七大人类认知错觉图谱 · 夜航船系列档案', pCx, 974, { font: 'sansm', size: 19, color: '#6A5A42', track: 1.5 });
+
+  // 右侧深胡桃主视觉区
+  fr.rect(856, 0, W - 856, H, { fill: fr.grad(856, 0, W, 0, [[0, '#1B130F', 0], [.18, '#17110E', .96], [1, '#120D0B', 1]]) });
+  const cx = 1148;
+  fr.glow(cx, 400, 380, '#B88234', .18);
+  drawCollectionHeader(fr, cx, 148, 0.96);
+
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('七大认知陷阱', cx, 336, { font: 'serifh', size: 84, track: 3, grad: gold, glow: 26, glowColor: '#A8742B' });
+  fr.line(cx - 215, 450, cx + 215, 450, { w: 2, color: '#6E5A3C', a: .8 });
+
+  fr.text('大脑的 7 个出厂 BUG', cx, 538, { font: 'sansh', size: 44, color: '#F5EDE0', track: 1.5, shadow: .6 });
+  fr.text('2分钟看透人性底层错觉', cx, 618, { font: 'sansh', size: 37, color: COL.redBright, track: 1, shadow: .6, glow: 14, glowColor: '#8F2114' });
+
+  fr.rect(cx - 225, 750, 450, 64, { r: 10, fill: '#231C17', color: '#4A3B2B', w: 1.5 });
+  fr.text('夜航船 · 视觉思维科普系列', cx, 782, { font: 'sansm', size: 23, color: '#D4C5AC', track: 1.5 });
+  fr.text('COGNITIVE TRAPS · VOL. 01–07', cx, 928, { font: 'monor', size: 17, color: '#7D7162', track: 2.5 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H, 20261218);
+}
+
+/* ---------- 16:9 横版合集封面（1920×1080） ---------- */
+function render16x9(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  fr.rect(0, 0, W, H, { fill: '#1C130E' });
+  for (let i = 0; i < 14; i++) fr.rect(0, i * 82, W, 3, { fill: '#120C08', a: .42 });
+
+  drawPaper(fr, 58, 58, 1085, 964);
+  fr.text('COGNITIVE TRAPS ARCHIVE · 01–07 COMPLETE SERIES', 102, 104, { font: 'monor', size: 17, color: '#6E624D', align: 'l', track: 2.5 });
+
+  const pCx = 600, pCy = 540, sc = 0.82;
+  const nodeCoords = drawCognitiveAstrolabe(fr, pCx, pCy, sc, { theme: 'paper' });
+  const calloutSpecs16x9 = [
+    [600, 186, 'b'], // 01 幸存者偏差
+    [918, 314, 'l'], // 02 沉没成本
+    [940, 578, 'l'], // 03 锚定效应
+    [834, 868, 't'], // 04 巴纳姆效应
+    [366, 868, 't'], // 05 证实偏差
+    [260, 578, 'r'], // 06 达克效应
+    [282, 314, 'r'], // 07 损失厌恶
+  ];
+  drawArchiveCallouts(fr, nodeCoords, calloutSpecs16x9, 212, 56, 22);
+  fr.text('七大人类认知错觉图谱 · 夜航船系列档案', pCx, 968, { font: 'sansm', size: 21, color: '#6A5A42', track: 2 });
+
+  // 右侧深胡桃主视觉区
+  fr.rect(1170, 0, 750, H, { fill: fr.grad(1170, 0, W, 0, [[0, '#1B130F', 0], [.18, '#17110E', .95], [1, '#120D0B', 1]]) });
+  const cx = 1542;
+  fr.glow(cx, 420, 460, '#B88234', .18);
+  drawCollectionHeader(fr, cx, 148, 1.12);
+
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('七大认知陷阱', cx, 345, { font: 'serifh', size: 112, track: 4, grad: gold, glow: 28, glowColor: '#A8742B' });
+  fr.line(cx - 260, 464, cx + 260, 464, { w: 2, color: '#6E5A3C', a: .8 });
+
+  fr.text('大脑的 7 个出厂 BUG', cx, 554, { font: 'sansh', size: 52, color: '#F5EDE0', track: 2, shadow: .6 });
+  fr.text('2分钟看透人性底层错觉', cx, 638, { font: 'sansh', size: 44, color: COL.redBright, track: 1.5, shadow: .6, glow: 14, glowColor: '#8F2114' });
+
+  fr.rect(cx - 255, 765, 510, 68, { r: 10, fill: '#231C17', color: '#4A3B2B', w: 1.5 });
+  fr.text('夜航船 · 视觉思维科普系列', cx, 799, { font: 'sansm', size: 25, color: '#D4C5AC', track: 1.5 });
+  fr.text('SEVEN COGNITIVE TRAPS · VOL. 01–07', cx, 935, { font: 'monor', size: 17, color: '#7D7162', track: 3 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H, 20261219);
+}
+
+const mode = new URLSearchParams(location.search).get('mode') || '1x1';
+const W = mode === '1x1' ? 1080 : (mode === '4x3' ? 1440 : 1920);
+const H = 1080;
+const cv = document.getElementById('cover');
+cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+
+document.fonts.ready.then(() => Promise.all([
+  document.fonts.load('900 128px "VK Serif"', '七大认知陷阱'),
+  document.fonts.load('700 48px "VK Sans"', '夜航船原创合集全集典藏版大脑的个出厂看透人性底层错觉视觉思维科普系列'),
+  document.fonts.load('700 22px "VK Sans"', '幸存者偏差沉没成本锚定效应巴纳姆效应证实偏差达克效应损失厌恶人类图谱档案'),
+  document.fonts.load('500 18px "VK Mono"', '01234567COGNITIVETRAPSVOLBUG'),
+])).then(() => {
+  if (mode === '1x1') render1x1(ctx, W, H);
+  else if (mode === '4x3') render4x3(ctx, W, H);
+  else render16x9(ctx, W, H);
+  window.COVER_READY = true;
+});
+})();
+</script>
+</body></html>

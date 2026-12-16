@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>沉没成本陷阱 · 巴林银行版封面</title>
+<style>
+@font-face{font-family:"VK Serif";src:url("engine/fonts/NotoSerifSC-VF.ttf");font-weight:200 900}
+@font-face{font-family:"VK Sans"; src:url("engine/fonts/NotoSansSC-VF.ttf"); font-weight:100 900}
+@font-face{font-family:"VK Latin";src:url("engine/fonts/CormorantGaramond.ttf");font-weight:300 700;font-style:normal;font-feature-settings:"lnum" 1}
+@font-face{font-family:"VK Mono"; src:url("engine/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="cover"></canvas>
+<script src="engine/vk.js"></script>
+<script src="engine/vk-kit.js"></script>
+<script src="ch0_barings.js"></script>
+<script>
+(function () {
+'use strict';
+const { clamp, rng, rgba } = VK;
+const CH = window.CH, COL = CH.COL;
+
+const FONTS = {
+  serif: ['700', '"VK Serif"'], serifm: ['500', '"VK Serif"'], serifh: ['900', '"VK Serif"'],
+  sans: ['700', '"VK Sans"'], sansm: ['500', '"VK Sans"'], sansr: ['400', '"VK Sans"'], sansh: ['900', '"VK Sans"'],
+  latin: ['400', '"VK Latin","VK Serif"'], latinl: ['300', '"VK Latin","VK Serif"'], latinm: ['600', '"VK Latin","VK Serif"'],
+  mono: ['400', '"VK Mono","VK Sans"'],
+};
+
+class MiniFrame {
+  constructor(ctx, w, h) { this.x = ctx; this.w = w; this.h = h; }
+  g(o, fn) {
+    const x = this.x; x.save();
+    if (o.a != null) x.globalAlpha *= clamp(o.a);
+    if (o.at) x.translate(o.at[0], o.at[1]);
+    if (o.rot) x.rotate(o.rot);
+    if (o.s != null) { const s = Array.isArray(o.s) ? o.s : [o.s, o.s]; x.scale(s[0], s[1]); }
+    fn(); x.restore();
+  }
+  glow(px, py, r, color = '#fff', a = 1) {
+    if (a <= 0 || r <= 0) return; const x = this.x; x.save(); x.globalCompositeOperation = 'lighter';
+    const gr = x.createRadialGradient(px, py, 0, px, py, r);
+    gr.addColorStop(0, rgba(color, a)); gr.addColorStop(.3, rgba(color, a * .45)); gr.addColorStop(1, rgba(color, 0));
+    x.fillStyle = gr; x.fillRect(px - r, py - r, r * 2, r * 2); x.restore();
+  }
+  _paint(o) {
+    const x = this.x;
+    if (o.fill) {
+      x.save();
+      x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill;
+      if (o.glow && !o.color) { x.shadowColor = rgba(o.glowColor || o.fill, .85); x.shadowBlur = o.glow; }
+      x.fill(); x.restore();
+    }
+    if (o.color) {
+      x.save();
+      x.lineWidth = o.w == null ? 2 : o.w; x.strokeStyle = rgba(o.color, o.a == null ? 1 : o.a);
+      x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash(o.dash || []);
+      if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color, .85); x.shadowBlur = o.glow; }
+      x.stroke(); x.restore();
+    }
+  }
+  line(x1, y1, x2, y2, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); this._paint(o); x.restore(); }
+  poly(pts, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]); this._paint(o); x.restore(); }
+  path(d, o = {}) {
+    const x = this.x, p = new Path2D(d);
+    if (o.fill) { x.save(); x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill; x.fill(p); x.restore(); }
+    if (o.color) { x.save(); x.lineWidth = o.w == null ? 2 : o.w; x.strokeStyle = rgba(o.color, o.a == null ? 1 : o.a); x.lineJoin = 'round'; x.lineCap = 'round'; x.setLineDash(o.dash || []); x.stroke(p); x.restore(); }
+  }
+  circle(cx, cy, r, o = {}) { this.ellipse(cx, cy, r, r, o); }
+  ellipse(cx, cy, rx, ry, o = {}) { const x = this.x; x.save(); x.beginPath(); x.ellipse(cx, cy, rx, ry, o.rot || 0, 0, Math.PI * 2); this._paint(o); x.restore(); }
+  rect(px, py, w, h, o = {}) { const x = this.x; x.save(); x.beginPath(); if (o.r) x.roundRect(px, py, w, h, o.r); else x.rect(px, py, w, h); this._paint(o); x.restore(); }
+  grad(x0, y0, x1, y1, stops) { const g = this.x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  text(str, px, py, o = {}) {
+    const a = o.a == null ? 1 : o.a; if (a <= 0 || !str) return;
+    const x = this.x; x.save();
+    const f = FONTS[o.font || 'sans'] || FONTS.sans, s = o.size || 48;
+    x.font = `${f[0]} ${s}px ${f[1]}`; x.letterSpacing = (o.track || 0) + 'px'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    const w = x.measureText(str).width - (o.track || 0), al = o.align || 'c';
+    const lx = al === 'c' ? px - w / 2 : al === 'r' ? px - w : px;
+    x.globalAlpha *= clamp(a);
+    if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color || '#fff', .78); x.shadowBlur = o.glow; }
+    else if (o.shadow) { x.shadowColor = rgba('#000', o.shadow); x.shadowBlur = o.shadowBlur || 16; x.shadowOffsetY = o.shadowY || 4; }
+    x.fillStyle = o.grad ? this.grad(0, py - s * .52, 0, py + s * .52, o.grad) : rgba(o.color || '#fff', 1);
+    x.fillText(str, lx, py); x.restore();
+  }
+}
+
+function drawPaper(fr, bx, by, bw, bh) {
+  fr.rect(bx + 14, by + 18, bw, bh, { r: 8, fill: '#0A0604', a: .52 });
+  fr.rect(bx, by, bw, bh, { r: 6, fill: COL.paper, color: '#BDAC8A', w: 3 });
+  for (let x = bx + 56; x < bx + bw; x += 56) fr.line(x, by + 14, x, by + bh - 14, { w: 1, color: COL.grid, a: .36 });
+  for (let y = by + 56; y < by + bh; y += 56) fr.line(bx + 14, y, bx + bw - 14, y, { w: 1, color: COL.grid, a: .36 });
+  fr.rect(bx + 22, by + 20, bw - 44, bh - 40, { color: '#9E9074', w: 1.5, a: .7 });
+  [[bx + 26, by + 24], [bx + bw - 26, by + 24], [bx + 26, by + bh - 24], [bx + bw - 26, by + bh - 24]].forEach(([px, py]) => {
+    fr.circle(px + 2, py + 3, 9, { fill: '#000', a: .26 });
+    fr.circle(px, py, 8, { fill: '#B58E4A', color: '#6E5020', w: 1.5 });
+  });
+}
+
+function drawGrain(ctx, w, h) {
+  const r = rng(19951216);
+  const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+  const gx = c.getContext('2d'), im = gx.createImageData(320, 180);
+  for (let i = 0; i < im.data.length; i += 4) {
+    const v = 128 + (r() - .5) * 90;
+    im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255;
+  }
+  gx.putImageData(im, 0, 0);
+  ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .05;
+  ctx.drawImage(c, 0, 0, w, h); ctx.restore();
+}
+
+function drawSeriesHeader(fr, cx, topY, scale = 1, epNo = 2, total = 7) {
+  fr.g({ at: [cx, topY], s: scale }, () => {
+    fr.line(-220, 0, -148, 0, { w: 2, color: '#9E7D44', a: .85 });
+    fr.line(148, 0, 220, 0, { w: 2, color: '#9E7D44', a: .85 });
+    fr.text('七大认知陷阱', 0, 0, { font: 'sansh', size: 32, color: COL.gold, track: 4, glow: 14, glowColor: '#A8742B' });
+
+    const boxW = 34, gap = 7, barW = total * boxW + (total - 1) * gap;
+    const startX = -barW / 2 - 48;
+    for (let i = 0; i < total; i++) {
+      const bx = startX + i * (boxW + gap), on = i < epNo;
+      fr.rect(bx, 42, boxW, 13, {
+        r: 4,
+        fill: on ? COL.gold : '#241C15',
+        color: on ? '#FFF0C4' : '#5E4B32',
+        w: on ? 1.8 : 1.4,
+        glow: on ? 12 : 0, glowColor: COL.gold,
+      });
+    }
+    fr.text(`第 ${epNo} / ${total} 集`, startX + barW + 22, 48.5, { font: 'sans', size: 20, color: '#EBD39D', align: 'l', track: 1.5 });
+  });
+}
+
+/** 封面主视觉：裂纹 233 年巴林银行 + 刺眼 £1 牌 + 左「最初错单 £2万」vs 右「最终巨亏 £8.27亿」+ 88888红章 */
+function drawBaringsHero(fr, cx, baseY, sc = 1) {
+  fr.g({ at: [cx, baseY], s: sc }, () => {
+    CH.bankBuilding(fr, 0, 128, 1.00, { crack: 1, priceTag: 1, lit: .12 });
+
+    // 左上：小错单置于屋顶左上方空白纸面，绝不遮挡门楣字
+    CH.errorSlip(fr, -225, -295, .44, { rot: -0.07 });
+    fr.poly([[-225, -335], [-225, -372]], { color: '#242A33', w: 2.8 });
+    fr.circle(-225, -335, 5.5, { fill: '#242A33' });
+    fr.rect(-328, -472, 206, 100, { r: 8, fill: '#242A33' });
+    fr.text('最初小错单', -225, -442, { font: 'sans', size: 20, color: '#D7DEE6' });
+    fr.text('£2 万', -225, -402, { font: 'sansh', size: 36, color: '#FFFFFF' });
+
+    // 右上：巨亏标牌悬于屋顶右上方空白纸面，红线指到右下 88888 红章 / 裂纹
+    fr.poly([[165, -265], [195, -372]], { color: COL.red, w: 3 });
+    fr.circle(165, -265, 5.5, { fill: COL.red });
+    fr.rect(82, -472, 250, 100, { r: 8, fill: '#F7EFE2', color: COL.red, w: 3 });
+    fr.text('滚成巨亏（账户 88888）', 207, -442, { font: 'sans', size: 19, color: '#61251D' });
+    fr.text('-£8.27 亿', 207, -402, { font: 'sansh', size: 36, color: COL.red });
+
+    // 右下 88888 秘密红章
+    fr.g({ at: [248, 8], rot: -0.08 }, () => {
+      fr.rect(-72, -24, 144, 48, { r: 8, fill: '#3B1410', color: COL.redBright, w: 3 });
+      fr.text('88888', 0, 1, { font: 'mono', size: 26, color: '#FFE4DC', track: 3 });
+    });
+  });
+}
+
+/* ---------- 16:9 横版封面（1920×1080） ---------- */
+function renderWide(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  fr.rect(0, 0, W, H, { fill: '#1C130E' });
+  for (let i = 0; i < 14; i++) fr.rect(0, i * 82, W, 3, { fill: '#120C08', a: .42 });
+
+  drawPaper(fr, 58, 58, 1085, 964);
+  fr.text('BARINGS BANK COLLAPSE · 1762–1995', 102, 104, { font: 'mono', size: 17, color: '#6E624D', align: 'l', track: 2.5 });
+  drawBaringsHero(fr, 602, 775, 1.18);
+
+  fr.rect(1170, 0, 750, H, { fill: fr.grad(1170, 0, W, 0, [[0, '#1B130F', 0], [.18, '#17110E', .95], [1, '#120D0B', 1]]) });
+  const cx = 1542;
+  fr.glow(cx, 420, 460, '#B88234', .18);
+  drawSeriesHeader(fr, cx, 148, 1.12, 2, 7);
+
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('沉没成本陷阱', cx, 345, { font: 'serifh', size: 112, track: 4, grad: gold, glow: 28, glowColor: '#A8742B' });
+  fr.line(cx - 260, 464, cx + 260, 464, { w: 2, color: '#6E5A3C', a: .8 });
+
+  fr.text('2万小错滚成8亿', cx, 554, { font: 'sansh', size: 54, color: '#F5EDE0', track: 2, shadow: .6 });
+  fr.text('1英镑卖掉233年银行！', cx, 638, { font: 'sansh', size: 46, color: COL.redBright, track: 1.5, shadow: .6, glow: 14, glowColor: '#8F2114' });
+
+  fr.rect(cx - 255, 765, 510, 68, { r: 10, fill: '#231C17', color: '#4A3B2B', w: 1.5 });
+  fr.text('放不下昨日小亏，才是最大陷阱', cx, 799, { font: 'sansm', size: 25, color: '#D4C5AC', track: 1.5 });
+  fr.text('SUNK COST FALLACY · SCIENCE 2018', cx, 935, { font: 'mono', size: 17, color: '#7D7162', track: 3 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H);
+}
+
+/* ---------- 4:3 横版封面（1440×1080） ---------- */
+function render4x3(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  fr.rect(0, 0, W, H, { fill: '#1C130E' });
+  for (let i = 0; i < 14; i++) fr.rect(0, i * 82, W, 3, { fill: '#120C08', a: .42 });
+
+  drawPaper(fr, 42, 42, 794, 996);
+  fr.text('BARINGS BANK · 1762–1995', 82, 86, { font: 'mono', size: 16, color: '#6E624D', align: 'l', track: 2 });
+  drawBaringsHero(fr, 442, 775, 0.94);
+
+  fr.rect(856, 0, W - 856, H, { fill: fr.grad(856, 0, W, 0, [[0, '#1B130F', 0], [.18, '#17110E', .96], [1, '#120D0B', 1]]) });
+  const cx = 1148;
+  fr.glow(cx, 400, 380, '#B88234', .18);
+  drawSeriesHeader(fr, cx, 148, 0.96, 2, 7);
+
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('沉没成本陷阱', cx, 336, { font: 'serifh', size: 84, track: 3, grad: gold, glow: 26, glowColor: '#A8742B' });
+  fr.line(cx - 215, 450, cx + 215, 450, { w: 2, color: '#6E5A3C', a: .8 });
+
+  fr.text('2万小错滚成8亿', cx, 538, { font: 'sansh', size: 46, color: '#F5EDE0', track: 1.5, shadow: .6 });
+  fr.text('1英镑卖掉233年银行！', cx, 618, { font: 'sansh', size: 40, color: COL.redBright, track: 1, shadow: .6, glow: 14, glowColor: '#8F2114' });
+
+  fr.rect(cx - 225, 750, 450, 64, { r: 10, fill: '#231C17', color: '#4A3B2B', w: 1.5 });
+  fr.text('放不下昨日小亏，才是最大陷阱', cx, 782, { font: 'sansm', size: 23, color: '#D4C5AC', track: 1.2 });
+  fr.text('SUNK COST · BARINGS 1995', cx, 928, { font: 'mono', size: 17, color: '#7D7162', track: 2.5 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H);
+}
+
+/* ---------- 3:4 竖版封面（1080×1440） ---------- */
+function renderTall(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  fr.rect(0, 0, W, H, { fill: '#16100D' });
+  for (let i = 0; i < 18; i++) fr.rect(0, i * 82, W, 3, { fill: '#0E0907', a: .45 });
+
+  drawPaper(fr, 64, 525, W - 128, 845);
+  fr.text('BARINGS BANK · 1762–1995', 108, 566, { font: 'mono', size: 17, color: '#6E624D', align: 'l', track: 2.5 });
+  drawBaringsHero(fr, W / 2, 1148, 1.02);
+  fr.text('1995 · 233 年英国皇家老店 1 英镑易主', W / 2, 1322, { font: 'sansm', size: 22, color: '#5E523F', track: 1.5 });
+
+  fr.rect(0, 0, W, 540, { fill: fr.grad(0, 0, 0, 540, [[0, '#120D0B', 1], [.82, '#1A120E', .96], [1, '#1A120E', 0]]) });
+  fr.glow(W / 2, 230, 440, '#B88234', .22);
+  drawSeriesHeader(fr, W / 2, 66, 1.06, 2, 7);
+
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('沉没成本陷阱', W / 2, 246, { font: 'serifh', size: 126, track: 6, grad: gold, glow: 30, glowColor: '#A8742B' });
+  fr.text('2万小错滚成8亿，1英镑卖掉百年银行！', W / 2, 382, { font: 'sansh', size: 39, color: '#F5EDE0', track: 1, shadow: .6 });
+  fr.text('放不下昨日小亏，才是人类最贵的出厂 BUG', W / 2, 448, { font: 'sansm', size: 26, color: COL.redBright, track: 1.5, shadow: .5 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .42, W / 2, H / 2, H * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H);
+}
+
+const mode = new URLSearchParams(location.search).get('mode') || 'wide';
+const W = mode === 'tall' ? 1080 : (mode === '4x3' ? 1440 : 1920), H = mode === 'tall' ? 1440 : 1080;
+const cv = document.getElementById('cover');
+cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+
+document.fonts.ready.then(() => Promise.all([
+  document.fonts.load('900 120px "VK Serif"', '沉没成本陷阱'),
+  document.fonts.load('700 48px "VK Sans"', '七大认知陷阱万小错滚成亿英镑卖掉年银行'),
+  document.fonts.load('600 44px "VK Latin"', '8.27'),
+  document.fonts.load('400 17px "VK Mono"', '88888'),
+])).then(() => {
+  if (mode === 'tall') renderTall(ctx, W, H);
+  else if (mode === '4x3') render4x3(ctx, W, H);
+  else renderWide(ctx, W, H);
+  window.COVER_READY = true;
+});
+})();
+</script>
+</body></html>
