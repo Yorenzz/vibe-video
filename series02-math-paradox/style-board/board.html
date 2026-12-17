@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>第二系列画风提案 · Style Board</title>
+<style>
+@font-face{font-family:"VK Serif";src:url("/engine/fonts/NotoSerifSC-VF.ttf");font-weight:200 900}
+@font-face{font-family:"VK Sans"; src:url("/engine/fonts/NotoSansSC-VF.ttf"); font-weight:100 900}
+@font-face{font-family:"VK Latin";src:url("/engine/fonts/CormorantGaramond.ttf");font-weight:300 700;font-style:normal;font-feature-settings:"lnum" 1}
+@font-face{font-family:"VK Mono"; src:url("/engine/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="board"></canvas>
+<script src="/engine/vk.js"></script>
+<script>
+(function () {
+'use strict';
+const { clamp, rng, rgba } = VK;
+
+const FONTS = {
+  serif:  ['700', '"VK Serif"'],
+  serifm: ['500', '"VK Serif"'],
+  serifl: ['300', '"VK Serif"'],
+  serifh: ['900', '"VK Serif"'],
+  sans:   ['700', '"VK Sans"'],
+  sansm:  ['500', '"VK Sans"'],
+  sansr:  ['400', '"VK Sans"'],
+  latin:  ['400', '"VK Latin","VK Serif"'],
+  latinm: ['600', '"VK Latin","VK Serif"'],
+  mono:   ['500', '"VK Mono","VK Sans"'],
+  monor:  ['400', '"VK Mono","VK Sans"'],
+};
+
+class MiniFrame {
+  constructor(ctx, w, h) { this.x = ctx; this.w = w; this.h = h; }
+  g(o, fn) {
+    const x = this.x; x.save();
+    if (o.a != null) x.globalAlpha *= clamp(o.a);
+    if (o.at) x.translate(o.at[0], o.at[1]);
+    if (o.rot) x.rotate(o.rot);
+    if (o.s != null) { const s = Array.isArray(o.s) ? o.s : [o.s, o.s]; x.scale(s[0], s[1]); }
+    fn(); x.restore();
+  }
+  clipRect(px, py, w, h, r, fn) {
+    const x = this.x; x.save(); x.beginPath();
+    if (r) x.roundRect(px, py, w, h, r); else x.rect(px, py, w, h);
+    x.clip(); fn(); x.restore();
+  }
+  glow(px, py, r, color = '#fff', a = 1) {
+    if (a <= 0 || r <= 0) return;
+    const x = this.x; x.save(); x.globalCompositeOperation = 'lighter';
+    const gr = x.createRadialGradient(px, py, 0, px, py, r);
+    gr.addColorStop(0, rgba(color, a));
+    gr.addColorStop(.34, rgba(color, a * .4));
+    gr.addColorStop(1, rgba(color, 0));
+    x.fillStyle = gr;
+    x.fillRect(px - r, py - r, r * 2, r * 2);
+    x.restore();
+  }
+  _paint(o) {
+    const x = this.x;
+    if (o.fill) {
+      x.save();
+      x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill;
+      if (o.glow && !o.color) { x.shadowColor = rgba(o.glowColor || o.fill, .85); x.shadowBlur = o.glow; }
+      x.fill(); x.restore();
+    }
+    if (o.color) {
+      x.save();
+      x.lineWidth = o.w == null ? 2 : o.w;
+      x.strokeStyle = typeof o.color === 'string' ? rgba(o.color, o.a == null ? 1 : o.a) : o.color;
+      x.lineCap = o.cap || 'round';
+      x.lineJoin = o.join || 'round';
+      x.setLineDash(o.dash || []);
+      if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color, .85); x.shadowBlur = o.glow; }
+      x.stroke(); x.restore();
+    }
+  }
+  line(x1, y1, x2, y2, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); this._paint(o); x.restore(); }
+  arc(cx, cy, r, a0, a1, o = {}) { const x = this.x; x.save(); x.beginPath(); x.arc(cx, cy, r, a0, a1); this._paint(o); x.restore(); }
+  poly(pts, o = {}) {
+    const x = this.x; x.save(); x.beginPath();
+    x.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]);
+    if (o.close) x.closePath();
+    this._paint(o); x.restore();
+  }
+  circle(cx, cy, r, o = {}) { this.ellipse(cx, cy, r, r, o); }
+  ellipse(cx, cy, rx, ry, o = {}) { const x = this.x; x.save(); x.beginPath(); x.ellipse(cx, cy, rx, ry, o.rot || 0, 0, Math.PI * 2); this._paint(o); x.restore(); }
+  rect(px, py, w, h, o = {}) { const x = this.x; x.save(); x.beginPath(); if (o.r) x.roundRect(px, py, w, h, o.r); else x.rect(px, py, w, h); this._paint(o); x.restore(); }
+  grad(x0, y0, x1, y1, stops) { const g = this.x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  rgrad(cx, cy, r0, r1, stops) { const g = this.x.createRadialGradient(cx, cy, r0, cx, cy, r1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  text(str, px, py, o = {}) {
+    const a = o.a == null ? 1 : o.a; if (a <= 0 || !str) return;
+    const x = this.x; x.save();
+    const f = FONTS[o.font || 'sans'] || FONTS.sans, s = o.size || 24;
+    x.font = `${f[0]} ${s}px ${f[1]}`; x.letterSpacing = (o.track || 0) + 'px'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    const w = x.measureText(str).width - (o.track || 0), al = o.align || 'c';
+    const lx = al === 'c' ? px - w / 2 : al === 'r' ? px - w : px;
+    x.globalAlpha *= clamp(a);
+    if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color || '#fff', .75); x.shadowBlur = o.glow; }
+    else if (o.shadow) { x.shadowColor = rgba('#000', o.shadow); x.shadowBlur = o.shadowBlur || 12; x.shadowOffsetY = o.shadowY || 3; }
+    x.fillStyle = o.grad ? this.grad(0, py - s * .52, 0, py + s * .52, o.grad) : rgba(o.color || '#fff', 1);
+    x.fillText(str, lx, py); x.restore();
+    return w;
+  }
+}
+
+const THEMES = {
+  A: {
+    id: 'A',
+    badge: 'PROPOSAL A · 推荐方向',
+    title: '深空夜曲 × 精密观测仪',
+    subtitle: 'NOCTURNE OBSERVATORY · 原生适配 C 夜曲引擎',
+    bgOuter: '#03060E',
+    bgInner: '#0C1E3D',
+    panelBg: '#070D1B',
+    panelBorder: '#233B61',
+    frameBg: '#030712',
+    frameCenter: '#0D2144',
+    grid: '#3B6496',
+    primary: '#5EE8FF',
+    primaryHi: '#B6F5FF',
+    accent: '#F2D48B',
+    accentHi: '#FFF0C7',
+    danger: '#FF3B6B',
+    dangerDeep: '#A61B44',
+    text: '#F4F7FA',
+    textSub: '#8FA4BE',
+    textMute: '#566A84',
+    isBlueprint: false,
+    swatches: [
+      { hex: '#050812', name: '曜石深空底', role: '全局基底 / 宇宙暗场' },
+      { hex: '#5EE8FF', name: '冰青荧光', role: '常规对象 / 精密仪器' },
+      { hex: '#F2D48B', name: '冷铂金', role: '核心数值 / 有限体积' },
+      { hex: '#FF3B6B', name: '警报洋红', role: '悖论爆发 / 反常识点' },
+      { hex: '#F4F7FA', name: '雪光白', role: '正文大字 / 单行字幕' },
+    ],
+    specs: [
+      ['字体系统', 'Noto Serif SC 300/700 +|Cormorant + JetBrains Mono'],
+      ['视觉区隔', '系列1为暖胡桃羊皮纸，|本系列转极夜冷青，形成双子星'],
+      ['引擎适配', '100% 契合 skill「C 夜曲」预设，|星尘、辉光、细线尺度开箱即用'],
+      ['声画节奏', '极简合成器脉冲 + 玻璃音色 +|定理落地 2 秒彻底静默'],
+    ],
+  },
+  B: {
+    id: 'B',
+    badge: 'PROPOSAL B · 对照方向',
+    title: '普鲁士蓝晒图 × 禁书手稿',
+    subtitle: 'CYANOTYPE ARCHIVE · 工程制图与秘密档案美学',
+    bgOuter: '#07172B',
+    bgInner: '#143B6B',
+    panelBg: '#0B2340',
+    panelBorder: '#3C6EA8',
+    frameBg: '#0E2B4F',
+    frameCenter: '#18467D',
+    grid: '#5D93CE',
+    primary: '#F2EFE6',
+    primaryHi: '#FFFFFF',
+    accent: '#E6BA67',
+    accentHi: '#FAE2B0',
+    danger: '#FF4F45',
+    dangerDeep: '#A8241E',
+    text: '#F5F2EA',
+    textSub: '#B4CCE6',
+    textMute: '#6C90B8',
+    isBlueprint: true,
+    swatches: [
+      { hex: '#0E2B4F', name: '普鲁士蓝纸', role: '工程晒图 / 档案纸底' },
+      { hex: '#F2EFE6', name: '制图粉笔白', role: '几何轮廓 / 核心文字' },
+      { hex: '#E6BA67', name: '古铜圆规金', role: '刻度标尺 / 有限定量' },
+      { hex: '#FF4F45', name: '朱砂批注红', role: '悖论矛盾 / 印章警示' },
+      { hex: '#07172B', name: '深海墨影', role: '面板底衬 / 字幕压暗' },
+    ],
+    specs: [
+      ['字体系统', 'Noto Serif SC 500/900 +|Noto Sans SC + JetBrains Mono'],
+      ['视觉区隔', '延续系列1「档案图纸」血统，|由暖羊皮纸转冷厉工业蓝晒图'],
+      ['引擎适配', '低辉光 (0.14) + 双线图框，|突出严谨几何作图与批注质感'],
+      ['声画节奏', '机械节拍器 + 尺规摩擦音，|配低沉大提琴营造悬疑张力'],
+    ],
+  },
+};
+
+function drawGrain(ctx, w, h, seed, alpha) {
+  const r = rng(seed);
+  ctx.save();
+  for (let i = 0; i < 1800; i++) {
+    const x = r() * w, y = r() * h;
+    ctx.fillStyle = r() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha * 1.4})`;
+    ctx.fillRect(x, y, 1.5, 1.5);
+  }
+  ctx.restore();
+}
+
+function drawStarfield(fr, bx, by, bw, bh, seed, count, col1, col2) {
+  const r = rng(seed);
+  for (let i = 0; i < count; i++) {
+    const px = bx + r() * bw, py = by + r() * bh;
+    const rad = 0.6 + r() * 1.5;
+    const a = 0.14 + r() * 0.55;
+    fr.circle(px, py, rad, { fill: r() > 0.25 ? col1 : col2, a });
+  }
+}
+
+function drawBlueprintGrid(fr, bx, by, bw, bh, step, col, aMajor, aMinor) {
+  const sub = step / 4;
+  for (let x = bx; x <= bx + bw; x += sub) {
+    const major = Math.round((x - bx) / sub) % 4 === 0;
+    fr.line(x, by, x, by + bh, { w: major ? 1 : 0.6, color: col, a: major ? aMajor : aMinor });
+  }
+  for (let y = by; y <= by + bh; y += sub) {
+    const major = Math.round((y - by) / sub) % 4 === 0;
+    fr.line(bx, y, bx + bw, y, { w: major ? 1 : 0.6, color: col, a: major ? aMajor : aMinor });
+  }
+}
+
+function drawPanelBox(fr, x, y, w, h, T, opts = {}) {
+  fr.rect(x, y, w, h, { r: opts.r || 10, fill: T.panelBg, a: opts.bgAlpha == null ? 0.92 : opts.bgAlpha });
+  if (T.isBlueprint && opts.rivets) {
+    fr.rect(x + 7, y + 7, w - 14, h - 14, { r: 5, color: T.grid, w: 0.9, a: 0.42 });
+    [[x + 13, y + 13], [x + w - 13, y + 13], [x + 13, y + h - 13], [x + w - 13, y + h - 13]].forEach(([rx, ry]) => {
+      fr.circle(rx, ry, 3.2, { fill: T.accent, color: '#06101F', w: 0.8, a: 0.88 });
+    });
+  }
+  fr.rect(x, y, w, h, { r: opts.r || 10, color: opts.border || T.panelBorder, w: 1.5, a: 0.9 });
+}
+
+function drawMainFilmMock(fr, T, fx, fy, fw, fh) {
+  // 外框投影与裁剪
+  fr.rect(fx + 6, fy + 10, fw, fh, { r: 10, fill: '#000', a: 0.55 });
+  fr.clipRect(fx, fy, fw, fh, 10, () => {
+    // 1. 背景
+    fr.rect(fx, fy, fw, fh, { fill: T.frameBg });
+    fr.rect(fx, fy, fw, fh, {
+      fill: fr.rgrad(fx + fw * 0.52, fy + fh * 0.44, 20, fw * 0.62, [
+        [0, T.frameCenter, T.isBlueprint ? 0.72 : 0.78],
+        [1, T.frameBg, 0],
+      ]),
+    });
+
+    if (T.isBlueprint) {
+      drawBlueprintGrid(fr, fx, fy, fw, fh, 64, T.grid, 0.30, 0.11);
+      // 蓝晒图双层制图框 + 坐标刻度 + y=1/x 制图批注
+      fr.rect(fx + 18, fy + 16, fw - 36, fh - 32, { color: T.primary, w: 1.2, a: 0.34 });
+      for (let t = 0; t <= 10; t++) {
+        const tx = fx + 140 + t * 94;
+        fr.line(tx, fy + fh - 16, tx, fy + fh - 25, { w: 1, color: T.primary, a: 0.42 });
+      }
+      fr.text('FIG.01 · y = 1 / x  (x ≥ 1)', fx + fw - 44, fy + 82, { font: 'mono', size: 12, color: T.primary, align: 'r', a: 0.55 });
+    } else {
+      drawStarfield(fr, fx, fy, fw, fh, 202601, 140, '#DCEEFF', T.primary);
+      // 极淡极坐标参考圈
+      fr.circle(fx + fw * 0.54, fy + fh * 0.44, 240, { color: T.primary, w: 0.8, a: 0.08 });
+      fr.circle(fx + fw * 0.54, fy + fh * 0.44, 380, { color: T.primary, w: 0.8, a: 0.05, dash: [4, 8] });
+    }
+
+    // 2. 左上角章节标
+    fr.text('01', fx + 44, fy + 44, { font: 'mono', size: 15, color: T.textSub, align: 'l', a: 0.85 });
+    fr.text('无穷', fx + 78, fy + 43, { font: 'serifm', size: 20, color: T.text, align: 'l', a: 0.88, track: 2 });
+    fr.text("GABRIEL'S HORN · TORRICELLI 1641", fx + 136, fy + 44, { font: 'mono', size: 12, color: T.textSub, align: 'l', a: 0.65, track: 2 });
+    fr.line(fx + 44, fy + 62, fx + 320, fy + 62, { w: 1, color: T.primary, a: 0.25 });
+
+    // 右上角例题徽标
+    fr.rect(fx + fw - 238, fy + 28, 202, 30, { r: 15, fill: '#000', a: 0.36, color: T.accent, w: 1 });
+    fr.text('16:9 成片构图预览', fx + fw - 137, fy + 43, { font: 'sansm', size: 14, color: T.accent, align: 'c', track: 1 });
+
+    // 3. 加百列号角主体 (严格在 y: 12%~76% 之间)
+    const axisY = fy + fh * 0.46; // y = fy + 321
+    const hornX0 = fx + 430;      // x = 1 处大口中心
+    const hornEnd = fx + 1090;
+    const xScale = 128;           // 1 单位 = 128px
+    const rScale = 124;           // x=1 时半径 = 124px
+
+    // 生成上下包络线点
+    const steps = 80;
+    const topPts = [];
+    const botPts = [];
+    const liquidTop = [];
+    const liquidBot = [];
+    const fillLimitX = hornX0 + 4.2 * xScale; // 油漆流入的渐进感，或全段充满
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const xVal = 1 + u * 5.1; // x from 1 to 6.1
+      const px = hornX0 + (xVal - 1) * xScale;
+      const rad = rScale / xVal;
+      topPts.push([px, axisY - rad]);
+      botPts.push([px, axisY + rad]);
+      if (px <= fillLimitX + 80) {
+        liquidTop.push([px, axisY - rad + 2]);
+        liquidBot.push([px, axisY + rad - 2]);
+      }
+    }
+
+    // 内部半透明液态油漆（有限体积 V = π）
+    const polyLiquid = [...liquidTop, ...liquidBot.slice().reverse()];
+    fr.poly(polyLiquid, {
+      close: true,
+      fill: fr.grad(hornX0, axisY - 110, hornEnd, axisY + 90, [
+        [0, T.accent, T.isBlueprint ? 0.42 : 0.36],
+        [0.45, T.accent, 0.24],
+        [1, T.accent, 0.08],
+      ]),
+    });
+
+    // 中心轴线（x >= 1）
+    fr.line(hornX0 - 30, axisY, hornEnd + 82, axisY, { w: 1, color: T.textSub, a: 0.35, dash: [6, 6] });
+
+    // 号角透视截面环（x = 1.6, 2.5, 3.8, 5.2）
+    [1.6, 2.5, 3.8, 5.2].forEach((xv, idx) => {
+      const cx = hornX0 + (xv - 1) * xScale;
+      const ry = rScale / xv;
+      const rx = Math.max(4, ry * 0.24);
+      fr.ellipse(cx, axisY, rx, ry, {
+        color: idx % 2 === 0 ? T.primary : T.accent,
+        w: 1.3,
+        a: 0.42,
+      });
+    });
+
+    // 号角外壳高亮曲线（表面积 S = ∞，用警报洋红/朱红高亮外沿）
+    fr.poly(topPts, {
+      color: T.danger,
+      w: 3.2,
+      glow: T.isBlueprint ? 2 : 12,
+      glowColor: T.danger,
+    });
+    fr.poly(botPts, {
+      color: T.danger,
+      w: 3.2,
+      glow: T.isBlueprint ? 2 : 12,
+      glowColor: T.danger,
+    });
+
+    // 号角开口大椭圆（x = 1）
+    fr.ellipse(hornX0, axisY, 34, rScale, {
+      fill: fr.rgrad(hornX0, axisY, 6, rScale, [
+        [0, T.accent, 0.55],
+        [0.7, T.accent, 0.28],
+        [1, T.frameBg, 0.65],
+      ]),
+      color: T.primaryHi,
+      w: 2.5,
+      glow: T.isBlueprint ? 0 : 10,
+    });
+
+    // 右端向右延伸到无穷的虚线箭头
+    fr.line(hornEnd, axisY - 18, hornEnd + 82, axisY - 6, { w: 1.8, color: T.danger, dash: [5, 6], a: 0.85 });
+    fr.line(hornEnd, axisY + 18, hornEnd + 82, axisY + 6, { w: 1.8, color: T.danger, dash: [5, 6], a: 0.85 });
+    fr.text('x → ∞', hornEnd + 52, axisY - 34, { font: 'latinm', size: 22, color: T.danger, align: 'c' });
+
+    // 4. 左侧日常实物：倾斜油漆桶 + 液态油漆倾倒进号角大口
+    fr.g({ at: [fx + 195, axisY - 76], rot: 0.68 }, () => {
+      // 桶身（圆柱透视）
+      fr.rect(-54, -64, 108, 128, {
+        r: 8,
+        fill: fr.grad(-54, 0, 54, 0, [
+          [0, '#1A2B45', 0.96],
+          [0.5, '#35547E', 0.96],
+          [1, '#142238', 0.96],
+        ]),
+        color: T.primary,
+        w: 2,
+      });
+      // 桶身金色标签带
+      fr.rect(-52, -16, 104, 34, { fill: T.accent, a: 0.88 });
+      fr.text('1 BUCKET', 0, 1, { font: 'mono', size: 14, color: '#10151F', align: 'c' });
+      // 桶口椭圆与里面的漆面
+      fr.ellipse(0, -64, 54, 18, { fill: '#0C1626', color: T.primaryHi, w: 2 });
+      fr.ellipse(0, -61, 44, 12, { fill: T.accent, a: 0.9 });
+      // 桶底弧线
+      fr.ellipse(0, 64, 54, 16, { fill: '#15243A', color: T.primary, w: 1.8 });
+      // 提手金属弧
+      fr.arc(0, -60, 62, Math.PI * 1.15, Math.PI * 1.85, { color: T.textSub, w: 2.2 });
+    });
+
+    // 倾倒出的油漆液柱（从桶口连进号角开口）
+    const x = fr.x;
+    x.save();
+    x.beginPath();
+    x.moveTo(fx + 236, axisY - 96);
+    x.bezierCurveTo(fx + 305, axisY - 78, fx + 345, axisY - 26, hornX0 - 6, axisY + 10);
+    x.lineTo(hornX0 - 6, axisY + 34);
+    x.bezierCurveTo(fx + 334, axisY - 4, fx + 292, axisY - 52, fx + 224, axisY - 76);
+    x.closePath();
+    x.fillStyle = fr.grad(fx + 224, axisY - 96, hornX0, axisY + 34, [
+      [0, T.accentHi, 0.95],
+      [0.6, T.accent, 0.86],
+      [1, T.accent, 0.65],
+    ]);
+    if (!T.isBlueprint) {
+      x.shadowColor = rgba(T.accent, 0.75);
+      x.shadowBlur = 16;
+    }
+    x.fill();
+    x.restore();
+
+    // 液柱滴落高光点
+    fr.glow(hornX0 - 2, axisY + 18, 42, T.accent, T.isBlueprint ? 0.16 : 0.45);
+    fr.circle(fx + 308, axisY + 18, 3.5, { fill: T.accentHi, a: 0.9 });
+    fr.circle(fx + 332, axisY + 40, 2.5, { fill: T.accent, a: 0.75 });
+
+    // 桶下说明标签
+    fr.text('1 桶油漆（有限）', fx + 186, axisY + 62, { font: 'sansm', size: 17, color: T.accent, align: 'c' });
+
+    // 5. 两组数据引线卡（严格避开主体，y <= 535）
+    // 上方卡：外表面积 S = ∞
+    const topCardX = fx + 670, topCardY = fy + 92;
+    fr.line(fx + 635, axisY - 58, topCardX + 80, topCardY + 68, { w: 1.5, color: T.danger, a: 0.85 });
+    fr.circle(fx + 635, axisY - 58, 4, { fill: T.danger });
+    fr.rect(topCardX, topCardY, 326, 70, { r: 8, fill: '#070E1C', a: 0.88, color: T.danger, w: 1.5 });
+    fr.text('外表面积  S = ∞', topCardX + 20, topCardY + 25, { font: 'sans', size: 20, color: T.danger, align: 'l' });
+    fr.text('发散积分 · 永远刷不完', topCardX + 20, topCardY + 51, { font: 'sansr', size: 14, color: T.textSub, align: 'l' });
+
+    // 下方卡：内部体积 V = π
+    const botCardX = fx + 548, botCardY = fy + 474;
+    fr.line(fx + 560, axisY + 34, botCardX + 110, botCardY, { w: 1.5, color: T.accent, a: 0.85 });
+    fr.circle(fx + 560, axisY + 34, 4, { fill: T.accent });
+    fr.rect(botCardX, botCardY, 310, 68, { r: 8, fill: '#070E1C', a: 0.88, color: T.accent, w: 1.5 });
+    fr.text('内部体积  V = π', botCardX + 20, botCardY + 24, { font: 'sans', size: 20, color: T.accent, align: 'l' });
+    fr.text('收敛极限 · 1 桶即可装满', botCardX + 20, botCardY + 49, { font: 'sansr', size: 14, color: T.textSub, align: 'l' });
+
+    // 6. 底部字幕安全区（y: 80%~96%，仅渐变压暗 + 单行字幕，关键词高亮）
+    const subY0 = fy + fh * 0.78;
+    fr.rect(fx, subY0, fw, fh - (subY0 - fy), {
+      fill: fr.grad(0, subY0, 0, fy + fh, [
+        [0, T.frameBg, 0],
+        [0.45, '#02050C', 0.78],
+        [1, '#02050C', 0.94],
+      ]),
+    });
+    // 字幕安全区指示微标（极淡，体现排版规范）
+    fr.line(fx + 80, fy + fh * 0.81, fx + fw - 80, fy + fh * 0.81, { w: 0.8, color: T.textMute, a: 0.25, dash: [4, 6] });
+
+    // 居中单行字幕，带局部染色：「装满它只需一桶油漆，可刷完它的表面，需要无穷大桶。」
+    const subBaseY = fy + fh * 0.895;
+    const p1 = '装满它只需一桶油漆，可刷完它的表面，需要 ';
+    const p2 = '无穷大';
+    const p3 = ' 桶。';
+    const ctx = fr.x;
+    ctx.save();
+    ctx.font = `500 28px "VK Serif"`;
+    ctx.letterSpacing = '2px';
+    const w1 = ctx.measureText(p1).width;
+    const w2 = ctx.measureText(p2).width;
+    const w3 = ctx.measureText(p3).width;
+    const startX = fx + fw / 2 - (w1 + w2 + w3) / 2;
+    ctx.restore();
+    fr.text(p1, startX, subBaseY, { font: 'serifm', size: 28, color: T.text, align: 'l', track: 2, shadow: 0.85 });
+    fr.text(p2, startX + w1, subBaseY, { font: 'serif', size: 28, color: T.danger, align: 'l', track: 2, glow: T.isBlueprint ? 0 : 12 });
+    fr.text(p3, startX + w1 + w2, subBaseY, { font: 'serifm', size: 28, color: T.text, align: 'l', track: 2, shadow: 0.85 });
+
+    // 内边框
+    fr.rect(fx, fy, fw, fh, { r: 10, color: T.panelBorder, w: 1.8 });
+  });
+}
+
+function drawFalsePositiveMini(fr, T, x, y, w, h) {
+  drawPanelBox(fr, x, y, w, h, T, { r: 10, rivets: true });
+  fr.clipRect(x, y, w, h, 10, () => {
+    if (T.isBlueprint) drawBlueprintGrid(fr, x, y, w, h, 48, T.grid, 0.16, 0.05);
+    fr.text('02 贝叶斯 · 体检假阳性陷阱', x + 28, y + 26, { font: 'sans', size: 16, color: T.text, align: 'l' });
+    fr.text('BASE RATE 0.1%', x + w - 28, y + 26, { font: 'mono', size: 12, color: T.textSub, align: 'r' });
+    fr.line(x + 28, y + 44, x + w - 28, y + 44, { w: 1, color: T.panelBorder, a: 0.65 });
+
+    // 左侧 14x7 人群点阵（98人微缩）
+    const cols = 14, rows = 7;
+    const gx0 = x + 32, gy0 = y + 66, dx = 18, dy = 16;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const idx = r * cols + c;
+        const cx = gx0 + c * dx, cy = gy0 + r * dy;
+        if (idx === 17) {
+          // 唯一真正患病者（实心亮金/洋红）
+          fr.glow(cx, cy, 14, T.accent, 0.55);
+          fr.circle(cx, cy, 5.2, { fill: T.accent, color: '#fff', w: 1 });
+        } else if ([6, 12, 24, 38, 45, 59, 68, 74, 83, 91].includes(idx)) {
+          // 10 个假阳性警报（空心红环）
+          fr.circle(cx, cy, 4.8, { color: T.danger, w: 1.8 });
+          fr.circle(cx, cy, 2.0, { fill: T.danger, a: 0.65 });
+        } else {
+          fr.circle(cx, cy, 3.2, { fill: T.primary, a: 0.24 });
+        }
+      }
+    }
+
+    // 右侧数据对比
+    const rx = x + 305;
+    fr.text('仪器标称准确率', rx, y + 72, { font: 'sansr', size: 13, color: T.textSub, align: 'l' });
+    fr.text('99.0%', rx + 112, y + 71, { font: 'mono', size: 18, color: T.primary, align: 'l' });
+
+    fr.rect(rx, y + 92, 278, 74, { r: 8, fill: '#050A14', a: 0.72, color: T.danger, w: 1.4 });
+    fr.text('阳性真正患病概率', rx + 16, y + 114, { font: 'sansr', size: 13, color: T.textSub, align: 'l' });
+    fr.text('仅 9.1%', rx + 16, y + 144, { font: 'sans', size: 28, color: T.danger, align: 'l' });
+    fr.text('1 真病 vs 10 误报', rx + 148, y + 145, { font: 'sansm', size: 13, color: T.accent, align: 'l' });
+  });
+}
+
+function drawSphereParadoxMini(fr, T, x, y, w, h) {
+  drawPanelBox(fr, x, y, w, h, T, { r: 10, rivets: true });
+  fr.clipRect(x, y, w, h, 10, () => {
+    fr.text('03 集合论 · 巴拿赫-塔斯基分球', x + 22, y + 26, { font: 'sans', size: 16, color: T.text, align: 'l' });
+    fr.text('1 BALL → 2 BALLS', x + w - 22, y + 26, { font: 'mono', size: 12, color: T.accent, align: 'r' });
+    fr.line(x + 22, y + 44, x + w - 22, y + 44, { w: 1, color: T.panelBorder, a: 0.65 });
+
+    const cy = y + 116;
+    // 左：1 颗球
+    const lx = x + 92;
+    fr.glow(lx, cy, 48, T.primary, 0.28);
+    fr.circle(lx, cy, 34, {
+      fill: fr.rgrad(lx - 10, cy - 12, 4, 34, [[0, T.primaryHi, 0.95], [0.55, T.primary, 0.45], [1, '#08182E', 0.95]]),
+      color: T.primary, w: 1.4,
+    });
+    fr.ellipse(lx, cy, 34, 11, { color: T.primaryHi, w: 1, a: 0.45 });
+    fr.text('1 个实心球', lx, y + 168, { font: 'sansr', size: 13, color: T.textSub, align: 'c' });
+
+    // 箭头 1
+    fr.line(lx + 48, cy, lx + 82, cy, { w: 1.5, color: T.textSub, a: 0.7 });
+    fr.poly([[lx + 76, cy - 5], [lx + 84, cy], [lx + 76, cy + 5]], { color: T.textSub, w: 1.5 });
+
+    // 中：拆成 5 片非可测集碎片
+    const mx = x + 262;
+    const offsets = [[-22, -18, -0.4, T.danger], [18, -22, 0.5, T.accent], [-26, 16, 0.3, T.primary], [8, 22, -0.25, T.danger], [26, 4, 0.8, T.accent]];
+    offsets.forEach(([ox, oy, rot, col]) => {
+      fr.g({ at: [mx + ox, cy + oy], rot }, () => {
+        fr.arc(0, 0, 18, -0.6, 1.5, { color: col, w: 3, glow: 8 });
+        fr.poly([[0, 0], [16, -6], [10, 14]], { close: true, fill: col, a: 0.38, color: col, w: 1 });
+      });
+    });
+    fr.text('拆分为 5 份碎片', mx, y + 168, { font: 'sansr', size: 13, color: T.danger, align: 'c' });
+
+    // 箭头 2
+    fr.line(mx + 56, cy, mx + 90, cy, { w: 1.5, color: T.textSub, a: 0.7 });
+    fr.poly([[mx + 84, cy - 5], [mx + 92, cy], [mx + 84, cy + 5]], { color: T.textSub, w: 1.5 });
+
+    // 右：重组为 2 颗等大球
+    [[x + 432, cy], [x + 516, cy]].forEach(([bx, by]) => {
+      fr.glow(bx, by, 44, T.accent, 0.3);
+      fr.circle(bx, by, 34, {
+        fill: fr.rgrad(bx - 10, by - 12, 4, 34, [[0, T.accentHi, 0.95], [0.55, T.accent, 0.45], [1, '#1F1809', 0.95]]),
+        color: T.accent, w: 1.4,
+      });
+      fr.ellipse(bx, by, 34, 11, { color: T.accentHi, w: 1, a: 0.45 });
+    });
+    fr.text('2 个完全等大球', x + 474, y + 168, { font: 'sansm', size: 13, color: T.accent, align: 'c' });
+  });
+}
+
+function drawBraessMini(fr, T, x, y, w, h) {
+  drawPanelBox(fr, x, y, w, h, T, { r: 10, rivets: true });
+  fr.clipRect(x, y, w, h, 10, () => {
+    drawBlueprintGrid(fr, x, y, w, h, 48, T.grid, 0.16, 0.05);
+    fr.text('04 博弈论 · 布雷斯悖论（修路反更堵）', x + 28, y + 26, { font: 'sans', size: 16, color: T.text, align: 'l' });
+    fr.text('BRAESS PARADOX', x + w - 28, y + 26, { font: 'mono', size: 12, color: T.accent, align: 'r' });
+    fr.line(x + 28, y + 44, x + w - 28, y + 44, { w: 1, color: T.panelBorder, a: 0.65 });
+
+    // 菱形路网 S -> A/B -> T
+    const S = [x + 62, y + 118];
+    const A = [x + 184, y + 72];
+    const B = [x + 184, y + 164];
+    const E = [x + 306, y + 118];
+
+    // 上下主路
+    fr.line(S[0], S[1], A[0], A[1], { w: 2.2, color: T.primary, a: 0.72 });
+    fr.line(A[0], A[1], E[0], E[1], { w: 2.2, color: T.primary, a: 0.72 });
+    fr.line(S[0], S[1], B[0], B[1], { w: 2.2, color: T.primary, a: 0.72 });
+    fr.line(B[0], B[1], E[0], E[1], { w: 2.2, color: T.primary, a: 0.72 });
+
+    // 中央新建「0 分钟」红线捷径（导致全员拥堵），用深色徽章居中标注，零重叠
+    fr.line(A[0], A[1], B[0], B[1], { w: 3, color: T.danger, dash: [6, 4] });
+    fr.rect(A[0] - 42, y + 106, 84, 24, { r: 5, fill: T.panelBg, color: T.danger, w: 1.2 });
+    fr.text('捷径 0m', A[0], y + 118, { font: 'sansm', size: 12, color: T.danger, align: 'c' });
+
+    // 节点
+    [[S, '起点 S', T.accent], [A, 'A', T.primary], [B, 'B', T.primary], [E, '终点 T', T.accent]].forEach(([pt, lb, col]) => {
+      fr.circle(pt[0], pt[1], 11, { fill: T.panelBg, color: col, w: 2 });
+      const ly = pt === A ? pt[1] - 18 : pt === B ? pt[1] + 18 : pt[1] + 22;
+      fr.text(lb, pt[0], ly, { font: 'mono', size: 11, color: col, align: 'c' });
+    });
+
+    // 右侧红章对比
+    const rx = x + 362;
+    fr.text('修路前均摊耗时', rx, y + 76, { font: 'sansr', size: 13, color: T.textSub, align: 'l' });
+    fr.text('45 min', rx + 124, y + 75, { font: 'mono', size: 18, color: T.primary, align: 'l' });
+
+    fr.rect(rx, y + 98, 214, 68, { r: 6, fill: '#210C12', a: 0.88, color: T.danger, w: 1.6 });
+    fr.text('加修免费捷径后', rx + 14, y + 118, { font: 'sansr', size: 12, color: T.textSub, align: 'l' });
+    fr.text('反堵成 65 min', rx + 14, y + 144, { font: 'sans', size: 22, color: T.danger, align: 'l' });
+  });
+}
+
+function drawSeriesCoverMini(fr, T, cx, cy, cw, ch) {
+  drawPanelBox(fr, cx, cy, cw, ch, T, { r: 10 });
+  fr.clipRect(cx, cy, cw, ch, 10, () => {
+    fr.rect(cx, cy, cw, ch, { fill: T.frameBg });
+    fr.rect(cx, cy, cw, ch, {
+      fill: fr.rgrad(cx + cw * 0.3, cy + ch * 0.5, 10, cw * 0.55, [
+        [0, T.frameCenter, 0.82],
+        [1, T.frameBg, 0],
+      ]),
+    });
+    if (T.isBlueprint) {
+      drawBlueprintGrid(fr, cx, cy, cw, ch, 36, T.grid, 0.2, 0.06);
+      fr.rect(cx + 10, cy + 10, cw - 20, ch - 20, { color: T.primary, w: 1, a: 0.3 });
+    } else {
+      drawStarfield(fr, cx, cy, cw, ch, 9981, 70, '#fff', T.primary);
+    }
+
+    // 左侧：系列徽标图形（无穷莫比乌斯/悖论坐标环）
+    const gx = cx + 142, gy = cy + 158;
+    fr.glow(gx, gy, 110, T.primary, T.isBlueprint ? 0.14 : 0.32);
+    fr.circle(gx, gy, 88, { color: T.primary, w: 1.3, a: 0.45 });
+    fr.circle(gx, gy, 66, { color: T.accent, w: 1, a: 0.4, dash: [4, 5] });
+    fr.ellipse(gx - 22, gy, 32, 22, { rot: -0.3, color: T.primaryHi, w: 2.2 });
+    fr.ellipse(gx + 22, gy, 32, 22, { rot: 0.3, color: T.danger, w: 2.2 });
+    fr.circle(gx, gy, 5, { fill: T.accentHi });
+    fr.text('PARADOX · SERIES 02', gx, gy + 114, { font: 'mono', size: 10, color: T.textSub, align: 'c', track: 1.5 });
+
+    // 右侧：系列主标题、5 格进度条、副标题
+    const tx = cx + 402;
+    fr.text('夜航船 · 第二系列合集封面预览', tx, cy + 54, { font: 'sansm', size: 12, color: T.accent, align: 'c', track: 1.5 });
+    // 5 格进度条
+    for (let i = 0; i < 5; i++) {
+      const px = tx - 90 + i * 38;
+      fr.rect(px, cy + 74, 30, 8, { r: 3, fill: i < 5 ? T.accent : T.textMute, a: i < 5 ? 0.92 : 0.3 });
+    }
+    fr.text('数学反常识', tx, cy + 126, { font: 'serifh', size: 42, color: T.text, align: 'c', track: 4, glow: T.isBlueprint ? 0 : 12, glowColor: T.primary });
+    fr.text('5 个细思极恐的直觉崩塌瞬间', tx, cy + 178, { font: 'sans', size: 17, color: T.danger, align: 'c' });
+    fr.rect(tx - 108, cy + 206, 216, 30, { r: 6, fill: T.panelBg, color: T.panelBorder, w: 1 });
+    fr.text('无旁白视觉科普 · 16:9', tx, cy + 221, { font: 'sansr', size: 12, color: T.textSub, align: 'c' });
+    fr.text('16:9 合集封面样张', cx + cw - 16, cy + ch - 18, { font: 'mono', size: 11, color: T.textMute, align: 'r' });
+  });
+}
+
+function drawPaletteCard(fr, T, x, y, w, h) {
+  drawPanelBox(fr, x, y, w, h, T, { r: 10, rivets: true });
+  fr.text('CORE PALETTE · 5 色唯一语义色板', x + 28, y + 28, { font: 'mono', size: 13, color: T.accent, align: 'l', track: 1 });
+  fr.line(x + 28, y + 48, x + w - 28, y + 48, { w: 1, color: T.panelBorder, a: 0.7 });
+
+  const rowH = 38;
+  T.swatches.forEach((sw, i) => {
+    const ry = y + 64 + i * (rowH + 3);
+    fr.rect(x + 28, ry, 54, 30, { r: 6, fill: sw.hex, color: '#ffffff', w: 0.8, a: 1 });
+    fr.text(sw.hex, x + 96, ry + 15, { font: 'mono', size: 14, color: T.primaryHi, align: 'l' });
+    fr.text(sw.name, x + 190, ry + 15, { font: 'sans', size: 15, color: T.text, align: 'l' });
+    fr.text(sw.role, x + w - 28, ry + 15, { font: 'sansr', size: 13, color: T.textSub, align: 'r' });
+  });
+}
+
+function drawSpecCard(fr, T, x, y, w, h) {
+  drawPanelBox(fr, x, y, w, h, T, { r: 10, rivets: true });
+  fr.text('STYLE BRIEF · 系列定位与工程适配', x + 28, y + 28, { font: 'mono', size: 13, color: T.accent, align: 'l', track: 1 });
+  fr.line(x + 28, y + 48, x + w - 28, y + 48, { w: 1, color: T.panelBorder, a: 0.7 });
+
+  T.specs.forEach(([k, v], i) => {
+    const ry = y + 72 + i * 52;
+    fr.rect(x + 28, ry - 12, 82, 24, { r: 4, fill: T.frameCenter, color: T.panelBorder, w: 1 });
+    fr.text(k, x + 69, ry, { font: 'sansm', size: 13, color: T.accent, align: 'c' });
+    const parts = v.split('|');
+    if (parts.length === 1) {
+      fr.text(parts[0], x + 124, ry, { font: 'sansr', size: 14, color: T.text, align: 'l' });
+    } else {
+      fr.text(parts[0], x + 124, ry - 9, { font: 'sansr', size: 13.5, color: T.text, align: 'l' });
+      fr.text(parts[1], x + 124, ry + 11, { font: 'sansr', size: 13.5, color: T.textSub, align: 'l' });
+    }
+  });
+}
+
+async function render() {
+  await document.fonts.ready;
+  const params = new URLSearchParams(location.search);
+  const styleKey = params.get('style') === 'B' ? 'B' : 'A';
+  const T = THEMES[styleKey];
+
+  const W = 1920, H = 1080;
+  const cv = document.getElementById('board');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const fr = new MiniFrame(ctx, W, H);
+
+  // 1. 全局背景
+  fr.rect(0, 0, W, H, { fill: T.bgOuter });
+  fr.rect(0, 0, W, H, {
+    fill: fr.rgrad(W * 0.45, H * 0.45, 40, W * 0.72, [
+      [0, T.bgInner, 0.72],
+      [1, T.bgOuter, 0],
+    ]),
+  });
+  if (T.isBlueprint) {
+    drawBlueprintGrid(fr, 0, 0, W, H, 80, T.grid, 0.12, 0.04);
+  } else {
+    drawStarfield(fr, 0, 0, W, H, 5151, 180, '#DDEEFF', T.primary);
+  }
+
+  // 2. 顶部标题栏 (y: 24~108)
+  fr.rect(52, 34, 212, 28, { r: 14, fill: T.panelBg, color: T.accent, w: 1.2 });
+  fr.text(T.badge, 158, 48, { font: 'mono', size: 12, color: T.accent, align: 'c' });
+
+  fr.text(T.title, 282, 49, { font: 'serif', size: 30, color: T.text, align: 'l', track: 2 });
+  fr.text(T.subtitle, 54, 84, { font: 'mono', size: 13, color: T.textSub, align: 'l', track: 1.5 });
+
+  fr.text('夜航船 · 第二系列视觉提案', W - 52, 44, { font: 'sans', size: 18, color: T.text, align: 'r' });
+  fr.text('主题：细思极恐的数学与概率“反常识” · 5 集系列', W - 52, 76, { font: 'sansr', size: 14, color: T.textSub, align: 'r' });
+
+  fr.line(52, 112, W - 52, 112, { w: 1.2, color: T.panelBorder, a: 0.9 });
+
+  // 3. 左侧主区 (x: 52~1292, w: 1240)
+  drawMainFilmMock(fr, T, 52, 136, 1240, 698);
+
+  // 下方两张悖论场景小样帧 (y: 856, h: 192)
+  drawFalsePositiveMini(fr, T, 52, 856, 608, 192);
+  if (styleKey === 'A') {
+    drawSphereParadoxMini(fr, T, 684, 856, 608, 192);
+  } else {
+    drawBraessMini(fr, T, 684, 856, 608, 192);
+  }
+
+  // 4. 右侧品牌与规范区 (x: 1320~1868, w: 548)
+  drawSeriesCoverMini(fr, T, 1320, 136, 548, 308);
+  drawPaletteCard(fr, T, 1320, 468, 548, 274);
+  drawSpecCard(fr, T, 1320, 766, 548, 282);
+
+  // 全局细颗粒
+  drawGrain(ctx, W, H, styleKey === 'A' ? 11 : 22, 0.025);
+
+  window.BOARD_READY = true;
+}
+
+render().catch((e) => {
+  console.error(e);
+  window.BOARD_ERROR = String(e);
+});
+})();
+</script>
+</body>
+</html>

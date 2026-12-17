@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>加百列号角 · 3 种画风对比</title>
+<style>
+@font-face{font-family:"VK Serif";src:url("/engine/fonts/NotoSerifSC-VF.ttf");font-weight:200 900}
+@font-face{font-family:"VK Sans"; src:url("/engine/fonts/NotoSansSC-VF.ttf"); font-weight:100 900}
+@font-face{font-family:"VK Latin";src:url("/engine/fonts/CormorantGaramond.ttf");font-weight:300 700;font-style:normal;font-feature-settings:"lnum" 1}
+@font-face{font-family:"VK LatinI";src:url("/engine/fonts/CormorantGaramond-Italic.ttf");font-weight:300 700;font-style:italic}
+@font-face{font-family:"VK Mono"; src:url("/engine/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script src="/engine/vk.js"></script>
+<script>
+(function () {
+'use strict';
+const { clamp, rng, rgba } = VK;
+
+const FONTS = {
+  serif:  ['700', '"VK Serif"'],
+  serifm: ['500', '"VK Serif"'],
+  serifl: ['300', '"VK Serif"'],
+  serifh: ['900', '"VK Serif"'],
+  sans:   ['700', '"VK Sans"'],
+  sansm:  ['500', '"VK Sans"'],
+  sansr:  ['400', '"VK Sans"'],
+  sansh:  ['900', '"VK Sans"'],
+  latin:  ['400', '"VK Latin","VK Serif"'],
+  latinm: ['600', '"VK Latin","VK Serif"'],
+  latini: ['italic 500', '"VK LatinI","VK Latin","VK Serif"'],
+  mono:   ['500', '"VK Mono","VK Sans"'],
+  monor:  ['400', '"VK Mono","VK Sans"'],
+};
+
+class Fr {
+  constructor(ctx, w, h) { this.x = ctx; this.w = w; this.h = h; }
+  g(o, fn) {
+    const x = this.x; x.save();
+    if (o.a != null) x.globalAlpha *= clamp(o.a);
+    if (o.at) x.translate(o.at[0], o.at[1]);
+    if (o.rot) x.rotate(o.rot);
+    if (o.s != null) { const s = Array.isArray(o.s) ? o.s : [o.s, o.s]; x.scale(s[0], s[1]); }
+    fn(); x.restore();
+  }
+  clip(fn, draw) {
+    const x = this.x; x.save(); x.beginPath(); fn(x); x.clip(); draw(); x.restore();
+  }
+  glow(px, py, r, color = '#fff', a = 1) {
+    if (a <= 0 || r <= 0) return;
+    const x = this.x; x.save(); x.globalCompositeOperation = 'lighter';
+    const gr = x.createRadialGradient(px, py, 0, px, py, r);
+    gr.addColorStop(0, rgba(color, a));
+    gr.addColorStop(.32, rgba(color, a * .42));
+    gr.addColorStop(1, rgba(color, 0));
+    x.fillStyle = gr;
+    x.fillRect(px - r, py - r, r * 2, r * 2);
+    x.restore();
+  }
+  _paint(o) {
+    const x = this.x;
+    if (o.fill) {
+      x.save();
+      x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill;
+      if (o.glow && !o.color) { x.shadowColor = rgba(o.glowColor || o.fill, .85); x.shadowBlur = o.glow; }
+      x.fill(); x.restore();
+    }
+    if (o.color) {
+      x.save();
+      x.lineWidth = o.w == null ? 2 : o.w;
+      x.strokeStyle = typeof o.color === 'string' ? rgba(o.color, o.a == null ? 1 : o.a) : o.color;
+      x.lineCap = o.cap || 'round';
+      x.lineJoin = o.join || 'round';
+      x.setLineDash(o.dash || []);
+      if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color, .85); x.shadowBlur = o.glow; }
+      x.stroke(); x.restore();
+    }
+  }
+  line(x1, y1, x2, y2, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); this._paint(o); x.restore(); }
+  arc(cx, cy, r, a0, a1, o = {}) { const x = this.x; x.save(); x.beginPath(); x.arc(cx, cy, r, a0, a1); this._paint(o); x.restore(); }
+  poly(pts, o = {}) {
+    const x = this.x; x.save(); x.beginPath();
+    x.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]);
+    if (o.close) x.closePath();
+    this._paint(o); x.restore();
+  }
+  circle(cx, cy, r, o = {}) { this.ellipse(cx, cy, r, r, o); }
+  ellipse(cx, cy, rx, ry, o = {}) { const x = this.x; x.save(); x.beginPath(); x.ellipse(cx, cy, rx, ry, o.rot || 0, 0, Math.PI * 2); this._paint(o); x.restore(); }
+  rect(px, py, w, h, o = {}) { const x = this.x; x.save(); x.beginPath(); if (o.r) x.roundRect(px, py, w, h, o.r); else x.rect(px, py, w, h); this._paint(o); x.restore(); }
+  grad(x0, y0, x1, y1, stops) { const g = this.x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  rgrad(cx, cy, r0, r1, stops) { const g = this.x.createRadialGradient(cx, cy, r0, cx, cy, r1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  text(str, px, py, o = {}) {
+    const a = o.a == null ? 1 : o.a; if (a <= 0 || !str) return 0;
+    const x = this.x; x.save();
+    const f = FONTS[o.font || 'sans'] || FONTS.sans, s = o.size || 24;
+    x.font = `${f[0]} ${s}px ${f[1]}`; x.letterSpacing = (o.track || 0) + 'px'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    const w = x.measureText(str).width - (o.track || 0), al = o.align || 'c';
+    const lx = al === 'c' ? px - w / 2 : al === 'r' ? px - w : px;
+    x.globalAlpha *= clamp(a);
+    if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color || '#fff', .78); x.shadowBlur = o.glow; }
+    else if (o.shadow) { x.shadowColor = rgba(o.shadowColor || '#000', o.shadow); x.shadowBlur = o.shadowBlur || 14; x.shadowOffsetY = o.shadowY || 3; }
+    x.fillStyle = o.grad ? this.grad(0, py - s * .52, 0, py + s * .52, o.grad) : rgba(o.color || '#fff', 1);
+    x.fillText(str, lx, py); x.restore();
+    return w;
+  }
+}
+
+function drawGrain(ctx, w, h, seed, alpha, warm = false) {
+  const r = rng(seed);
+  ctx.save();
+  for (let i = 0; i < 3200; i++) {
+    const px = r() * w, py = r() * h;
+    ctx.fillStyle = r() > 0.5
+      ? (warm ? `rgba(255,248,230,${alpha})` : `rgba(255,255,255,${alpha})`)
+      : (warm ? `rgba(45,30,15,${alpha * 1.4})` : `rgba(0,0,0,${alpha * 1.5})`);
+    ctx.fillRect(px, py, 1.5, 1.5);
+  }
+  ctx.restore();
+}
+
+function hornGeometry(hornX0, axisY, xScale, rScale, xMax = 6.4, steps = 110) {
+  const top = [], bot = [];
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const xv = 1 + u * (xMax - 1);
+    const px = hornX0 + (xv - 1) * xScale;
+    const rad = rScale / xv;
+    top.push([px, axisY - rad]);
+    bot.push([px, axisY + rad]);
+  }
+  return { top, bot };
+}
+
+function drawSubtitleRow(fr, parts, baseY, fontKey, size, track, shadowCfg) {
+  const x = fr.x;
+  const f = FONTS[fontKey];
+  x.save();
+  x.font = `${f[0]} ${size}px ${f[1]}`;
+  x.letterSpacing = track + 'px';
+  const widths = parts.map(p => x.measureText(p.t).width);
+  const total = widths.reduce((a, b) => a + b, 0);
+  x.restore();
+  let cur = 960 - total / 2;
+  parts.forEach((p, idx) => {
+    fr.text(p.t, cur, baseY, {
+      font: p.font || fontKey,
+      size,
+      color: p.c,
+      align: 'l',
+      track,
+      glow: p.glow || 0,
+      glowColor: p.glowColor || p.c,
+      shadow: shadowCfg ? shadowCfg.a : 0,
+      shadowColor: shadowCfg ? shadowCfg.c : '#000',
+      shadowBlur: shadowCfg ? shadowCfg.blur : 12,
+    });
+    cur += widths[idx];
+  });
+}
+
+/* ============================================================
+ * 画风 1：黑金观测仪 · 深空宇宙恐怖谷 (Obsidian & Liquid Gold)
+ * ============================================================ */
+function renderStyle1(fr, ctx, W, H) {
+  const C = {
+    bg: '#03050B',
+    bgGlow: '#0C1A33',
+    silver: '#74D6FF',
+    gold: '#F4C869',
+    goldHi: '#FFF2C6',
+    red: '#FF2E5B',
+    text: '#F6F8FB',
+    sub: '#8FA3BF',
+  };
+
+  // 1. 深空背景 + 光池 + 暗角
+  fr.rect(0, 0, W, H, { fill: C.bg });
+  fr.rect(0, 0, W, H, {
+    fill: fr.rgrad(W * 0.50, H * 0.43, 30, W * 0.62, [
+      [0, C.bgGlow, 0.85],
+      [0.55, '#071022', 0.45],
+      [1, C.bg, 0],
+    ]),
+  });
+
+  // 220 颗星尘与微弱极坐标轨道环
+  const r = rng(164101);
+  for (let i = 0; i < 220; i++) {
+    const px = r() * W, py = r() * H;
+    fr.circle(px, py, 0.6 + r() * 1.6, { fill: r() > 0.25 ? '#DCEBFF' : C.goldHi, a: 0.12 + r() * 0.55 });
+  }
+  fr.circle(W * 0.52, H * 0.44, 280, { color: C.silver, w: 0.9, a: 0.08 });
+  fr.circle(W * 0.52, H * 0.44, 460, { color: C.silver, w: 0.9, a: 0.06, dash: [5, 9] });
+  fr.circle(W * 0.52, H * 0.44, 660, { color: C.gold, w: 0.8, a: 0.04 });
+
+  // 2. 顶部极简章节标与风格角标
+  fr.text('01', 96, 72, { font: 'mono', size: 17, color: C.sub, align: 'l' });
+  fr.text('无穷悖论', 136, 71, { font: 'serifm', size: 22, color: C.text, align: 'l', track: 3 });
+  fr.text("GABRIEL'S HORN · TORRICELLI 1641", 268, 72, { font: 'mono', size: 13, color: C.sub, align: 'l', a: 0.72, track: 2 });
+  fr.line(96, 94, 480, 94, { w: 1, color: C.silver, a: 0.26 });
+
+  fr.rect(W - 356, 52, 260, 36, { r: 18, fill: '#081120', a: 0.85, color: C.gold, w: 1.2 });
+  fr.text('画风 01 · 黑金观测仪', W - 226, 70, { font: 'sansm', size: 15, color: C.gold, align: 'c', track: 1.5 });
+
+  // 3. 核心舞台：加百列号角 + 液态流金油漆桶 (y <= 760)
+  const axisY = 448;
+  const hornX0 = 640, xScale = 195, rScale = 196;
+  const { top, bot } = hornGeometry(hornX0, axisY, xScale, rScale, 6.2, 120);
+  const hornEnd = hornX0 + 5.2 * xScale;
+
+  // 内部半透明流金体积填充
+  const polyAll = [...top, ...bot.slice().reverse()];
+  fr.poly(polyAll, {
+    close: true,
+    fill: fr.grad(hornX0, axisY - 160, hornEnd, axisY + 120, [
+      [0, C.gold, 0.44],
+      [0.35, C.gold, 0.28],
+      [0.75, C.gold, 0.14],
+      [1, C.gold, 0.04],
+    ]),
+  });
+
+  // 中心基准轴
+  fr.line(hornX0 - 40, axisY, hornEnd + 135, axisY, { w: 1, color: C.sub, a: 0.35, dash: [7, 7] });
+
+  // 截面环
+  [1.45, 2.1, 3.0, 4.2, 5.5].forEach((xv, i) => {
+    const cx = hornX0 + (xv - 1) * xScale;
+    const ry = rScale / xv;
+    const rx = Math.max(5, ry * 0.22);
+    fr.ellipse(cx, axisY, rx, ry, { color: i % 2 === 0 ? C.silver : C.gold, w: 1.4, a: 0.45 });
+  });
+
+  // 外沿激光赤红扫描线（S = ∞）
+  fr.poly(top, { color: C.red, w: 4, glow: 16, glowColor: C.red });
+  fr.poly(bot, { color: C.red, w: 4, glow: 16, glowColor: C.red });
+
+  // 彗尾扫描光点正沿着上表面向无穷远疾驰
+  const scanX = hornX0 + 3.15 * xScale;
+  const scanY = axisY - rScale / 4.15;
+  fr.line(scanX - 180, scanY - 16, scanX, scanY, { w: 3, color: C.red, glow: 10, a: 0.75 });
+  fr.glow(scanX, scanY, 36, C.red, 0.9);
+  fr.circle(scanX, scanY, 5, { fill: '#FFFFFF', glow: 12, glowColor: C.red });
+
+  // 号角大口
+  fr.ellipse(hornX0, axisY, 46, rScale, {
+    fill: fr.rgrad(hornX0 + 10, axisY, 10, rScale, [
+      [0, C.goldHi, 0.65],
+      [0.6, C.gold, 0.28],
+      [1, '#040812', 0.7],
+    ]),
+    color: C.silver,
+    w: 2.8,
+    glow: 12,
+  });
+
+  // 向右延展无穷箭头
+  fr.line(hornEnd, axisY - 38, hornEnd + 130, axisY - 12, { w: 2, color: C.red, dash: [6, 7], a: 0.85 });
+  fr.line(hornEnd, axisY + 38, hornEnd + 130, axisY + 12, { w: 2, color: C.red, dash: [6, 7], a: 0.85 });
+  fr.text('x → ∞', hornEnd + 78, axisY - 56, { font: 'latini', size: 30, color: C.red, align: 'c', glow: 8 });
+
+  // 倾斜黑金油漆桶
+  fr.g({ at: [305, axisY - 108], rot: 0.64 }, () => {
+    fr.rect(-72, -88, 144, 176, {
+      r: 10,
+      fill: fr.grad(-72, 0, 72, 0, [
+        [0, '#0D1728', 0.98],
+        [0.45, '#1F3457', 0.98],
+        [1, '#0A1220', 0.98],
+      ]),
+      color: C.silver,
+      w: 2.2,
+    });
+    fr.rect(-70, -24, 140, 48, { fill: C.gold, a: 0.95 });
+    fr.text('1 BUCKET', 0, 0, { font: 'mono', size: 19, color: '#090E18', align: 'c' });
+    fr.ellipse(0, -88, 72, 22, { fill: '#070E1A', color: C.silver, w: 2.2 });
+    fr.ellipse(0, -84, 58, 15, { fill: C.goldHi, a: 0.95 });
+    fr.ellipse(0, 88, 72, 20, { fill: '#0A1322', color: C.silver, w: 2 });
+    fr.arc(0, -82, 82, Math.PI * 1.15, Math.PI * 1.85, { color: C.sub, w: 2.5 });
+  });
+
+  // 液态流金倾倒柱（从倾斜桶口右唇自然倾泻而出）
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(395, axisY - 142);
+  ctx.bezierCurveTo(476, axisY - 108, 526, axisY - 34, hornX0 - 4, axisY + 12);
+  ctx.lineTo(hornX0 - 4, axisY + 42);
+  ctx.bezierCurveTo(504, axisY - 2, 456, axisY - 82, 376, axisY - 122);
+  ctx.closePath();
+  ctx.fillStyle = fr.grad(376, axisY - 142, hornX0, axisY + 42, [
+    [0, C.goldHi, 0.98],
+    [0.55, C.gold, 0.9],
+    [1, C.gold, 0.7],
+  ]);
+  ctx.shadowColor = rgba(C.gold, 0.75);
+  ctx.shadowBlur = 22;
+  ctx.fill();
+  ctx.restore();
+  fr.glow(hornX0, axisY + 26, 60, C.gold, 0.55);
+  fr.text('有限油漆 · 1 桶', 295, axisY + 90, { font: 'sansm', size: 22, color: C.gold, align: 'c' });
+
+  // 4. 两组引线数据卡
+  const c1x = 1040, c1y = 148;
+  fr.line(950, axisY - 75, c1x + 90, c1y + 92, { w: 1.8, color: C.red, a: 0.9 });
+  fr.circle(950, axisY - 75, 5, { fill: C.red, glow: 10 });
+  fr.rect(c1x, c1y, 440, 92, { r: 10, fill: '#060B16', a: 0.9, color: C.red, w: 1.6 });
+  fr.text('外表面积  S = ∞', c1x + 26, c1y + 32, { font: 'sans', size: 26, color: C.red, align: 'l' });
+  fr.text('调和级数 1/x 积分发散 · 永远刷不完', c1x + 26, c1y + 66, { font: 'sansr', size: 17, color: C.sub, align: 'l' });
+
+  const c2x = 835, c2y = 668;
+  fr.line(860, axisY + 62, c2x + 150, c2y, { w: 1.8, color: C.gold, a: 0.9 });
+  fr.circle(860, axisY + 62, 5, { fill: C.gold, glow: 10 });
+  fr.rect(c2x, c2y, 420, 90, { r: 10, fill: '#060B16', a: 0.9, color: C.gold, w: 1.6 });
+  fr.text('内部体积  V = π', c2x + 26, c2y + 31, { font: 'sans', size: 26, color: C.gold, align: 'l' });
+  fr.text('1/x² 积分收敛 · 恰好 1 桶即可装满', c2x + 26, c2y + 65, { font: 'sansr', size: 17, color: C.sub, align: 'l' });
+
+  // 5. 底部字幕区 (y: 860~1060)
+  fr.rect(0, 825, W, 255, {
+    fill: fr.grad(0, 825, 0, H, [
+      [0, C.bg, 0],
+      [0.45, '#020409', 0.84],
+      [1, '#020409', 0.96],
+    ]),
+  });
+  drawSubtitleRow(fr, [
+    { t: '装满它只需 ', c: C.text },
+    { t: '一桶油漆', c: C.gold, glow: 10 },
+    { t: '，可刷完它的表面，需要 ', c: C.text },
+    { t: '无穷大桶', c: C.red, glow: 14 },
+    { t: '。', c: C.text },
+  ], 952, 'serif', 44, 3, { a: 0.9, c: '#000', blur: 16 });
+
+  drawGrain(ctx, W, H, 101, 0.024, false);
+}
+
+/* ============================================================
+ * 画风 2：1641 铜版蚀刻 · 复古禁书手稿 (Copperplate 1641)
+ * ============================================================ */
+function renderStyle2(fr, ctx, W, H) {
+  const C = {
+    paper: '#EBE1CB',
+    paperEdge: '#D2C2A2',
+    ink: '#1E1813',
+    inkSub: '#5B4D3D',
+    cobalt: '#22568A',
+    cobaltLt: '#4B82B8',
+    vermilion: '#C22C1D',
+    brass: '#966F2A',
+  };
+
+  // 1. 古籍纸底 + 暖茶暗角 + 纤维纹理
+  fr.rect(0, 0, W, H, { fill: C.paper });
+  fr.rect(0, 0, W, H, {
+    fill: fr.rgrad(W * 0.5, H * 0.45, 200, W * 0.65, [
+      [0, '#F5EFE0', 0.55],
+      [0.68, C.paper, 0],
+      [1, '#9E8863', 0.48],
+    ]),
+  });
+
+  // 极细制图格线
+  for (let x = 96; x <= W - 96; x += 64) fr.line(x, 48, x, H - 48, { w: 0.7, color: '#B8A684', a: 0.25 });
+  for (let y = 48; y <= H - 48; y += 64) fr.line(48, y, W - 48, y, { w: 0.7, color: '#B8A684', a: 0.25 });
+
+  // 古典双线雕花版框 + 四角十字定位符
+  fr.rect(36, 32, W - 72, H - 64, { color: C.ink, w: 2.2, a: 0.75 });
+  fr.rect(46, 42, W - 92, H - 84, { color: C.brass, w: 1, a: 0.7 });
+  [[46, 42], [W - 46, 42], [46, H - 42], [W - 46, H - 42]].forEach(([px, py]) => {
+    fr.circle(px, py, 7, { fill: C.paper, color: C.ink, w: 1.5 });
+    fr.circle(px, py, 2.2, { fill: C.vermilion });
+  });
+
+  // 2. 顶部手稿文献标头 + 风格角标
+  fr.text('ANNO MDCXLI · LIBER PARADOXORUM', 88, 78, { font: 'latin', size: 22, color: C.inkSub, align: 'l', track: 3 });
+  fr.text('托里拆利号角（1641 年手稿复原图）', 88, 112, { font: 'serif', size: 26, color: C.ink, align: 'l', track: 1.5 });
+  fr.line(88, 134, 620, 134, { w: 1.2, color: C.ink, a: 0.45 });
+
+  fr.rect(W - 388, 62, 300, 40, { r: 4, fill: C.paper, color: C.vermilion, w: 1.6 });
+  fr.text('画风 02 · 1641 铜版手稿', W - 238, 82, { font: 'serif', size: 17, color: C.vermilion, align: 'c', track: 1.5 });
+
+  // 3. 主体：铜版蚀刻交叉排线号角 + 普鲁士蓝水彩油漆
+  const axisY = 468;
+  const hornX0 = 640, xScale = 195, rScale = 196;
+  const { top, bot } = hornGeometry(hornX0, axisY, xScale, rScale, 6.2, 120);
+  const hornEnd = hornX0 + 5.2 * xScale;
+
+  // 几何圆规辅助弧（装饰性拉丁几何感）
+  fr.arc(hornX0, axisY, rScale + 42, -Math.PI * 0.42, Math.PI * 0.42, { color: C.brass, w: 1, dash: [4, 6], a: 0.6 });
+  fr.line(hornX0, axisY - rScale - 54, hornX0, axisY + rScale + 54, { w: 1, color: C.inkSub, dash: [5, 5], a: 0.5 });
+
+  // 内部普鲁士蓝水彩晕染（有限体积 V = π）
+  const polyAll = [...top, ...bot.slice().reverse()];
+  fr.poly(polyAll, {
+    close: true,
+    fill: fr.grad(hornX0, axisY - 120, hornEnd, axisY + 100, [
+      [0, C.cobalt, 0.46],
+      [0.4, C.cobaltLt, 0.34],
+      [0.85, C.cobaltLt, 0.16],
+      [1, C.cobaltLt, 0.06],
+    ]),
+  });
+
+  // 铜版画曲面蚀刻排线（沿着曲面上下边缘内侧做短斜线阴影，极有版画感）
+  fr.clip((x) => {
+    x.moveTo(polyAll[0][0], polyAll[0][1]);
+    for (let i = 1; i < polyAll.length; i++) x.lineTo(polyAll[i][0], polyAll[i][1]);
+    x.closePath();
+  }, () => {
+    for (let sx = hornX0 + 14; sx < hornEnd; sx += 14) {
+      const xv = 1 + (sx - hornX0) / xScale;
+      const rad = rScale / xv;
+      // 底部阴影排线
+      fr.line(sx, axisY + rad, sx - 18, axisY + rad * 0.38, { w: 1.0, color: C.ink, a: 0.42 });
+      // 顶部轻排线
+      fr.line(sx, axisY - rad, sx - 14, axisY - rad * 0.62, { w: 0.85, color: C.ink, a: 0.28 });
+    }
+  });
+
+  // 截面椭圆（虚实结合）
+  [1.45, 2.1, 3.0, 4.2, 5.5].forEach((xv) => {
+    const cx = hornX0 + (xv - 1) * xScale;
+    const ry = rScale / xv;
+    const rx = Math.max(5, ry * 0.22);
+    fr.ellipse(cx, axisY, rx, ry, { color: C.ink, w: 1.3, a: 0.52 });
+  });
+
+  // 中心点划线
+  fr.line(hornX0 - 45, axisY, hornEnd + 125, axisY, { w: 1.1, color: C.inkSub, dash: [10, 4, 2, 4], a: 0.55 });
+
+  // 墨黑结构主线 + 朱砂批注外包络线
+  fr.poly(top, { color: C.ink, w: 2.8 });
+  fr.poly(bot, { color: C.ink, w: 2.8 });
+  // 外侧一圈朱砂批注红线表示表面积无穷
+  const topOut = top.map(([px, py]) => [px, py - 6]);
+  const botOut = bot.map(([px, py]) => [px, py + 6]);
+  fr.poly(topOut, { color: C.vermilion, w: 2.2, dash: [10, 6] });
+  fr.poly(botOut, { color: C.vermilion, w: 2.2, dash: [10, 6] });
+
+  // 号角开口
+  fr.ellipse(hornX0, axisY, 46, rScale, {
+    fill: fr.rgrad(hornX0 + 8, axisY, 10, rScale, [
+      [0, C.cobalt, 0.52],
+      [0.65, C.cobaltLt, 0.28],
+      [1, C.paperEdge, 0.65],
+    ]),
+    color: C.ink,
+    w: 3,
+  });
+
+  fr.line(hornEnd, axisY - 38, hornEnd + 125, axisY - 12, { w: 1.8, color: C.vermilion, dash: [6, 5] });
+  fr.line(hornEnd, axisY + 38, hornEnd + 125, axisY + 12, { w: 1.8, color: C.vermilion, dash: [6, 5] });
+  fr.text('ad infinitum →', hornEnd + 65, axisY - 56, { font: 'latini', size: 28, color: C.vermilion, align: 'c' });
+
+  // 复古铜箍木漆桶
+  fr.g({ at: [305, axisY - 108], rot: 0.64 }, () => {
+    fr.rect(-72, -88, 144, 176, {
+      r: 6,
+      fill: fr.grad(-72, 0, 72, 0, [
+        [0, '#C7B28E', 1],
+        [0.45, '#E4D6B8', 1],
+        [1, '#AD946C', 1],
+      ]),
+      color: C.ink,
+      w: 2.5,
+    });
+    // 铜版竖向阴影排线
+    for (let hx = -58; hx <= 58; hx += 10) {
+      fr.line(hx, -84, hx, 84, { w: 0.8, color: C.ink, a: hx > 18 ? 0.35 : 0.12 });
+    }
+    // 两道金属桶箍
+    fr.rect(-73, -46, 146, 12, { fill: C.brass, color: C.ink, w: 1.5 });
+    fr.rect(-73, 42, 146, 12, { fill: C.brass, color: C.ink, w: 1.5 });
+    // 标签牌
+    fr.rect(-46, -20, 92, 42, { r: 3, fill: C.paper, color: C.ink, w: 1.5 });
+    fr.text('I · URNA', 0, 1, { font: 'latinm', size: 17, color: C.ink, align: 'c' });
+    // 桶口与蓝漆
+    fr.ellipse(0, -88, 72, 22, { fill: '#A89470', color: C.ink, w: 2.5 });
+    fr.ellipse(0, -84, 58, 15, { fill: C.cobalt, color: C.ink, w: 1.2 });
+    fr.ellipse(0, 88, 72, 20, { fill: '#B59E76', color: C.ink, w: 2.2 });
+    fr.arc(0, -82, 82, Math.PI * 1.15, Math.PI * 1.85, { color: C.ink, w: 2.4 });
+  });
+
+  // 普鲁士蓝水彩油漆倾倒液柱（从木桶右唇自然流出）
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(395, axisY - 142);
+  ctx.bezierCurveTo(476, axisY - 108, 526, axisY - 34, hornX0 - 4, axisY + 12);
+  ctx.lineTo(hornX0 - 4, axisY + 42);
+  ctx.bezierCurveTo(504, axisY - 2, 456, axisY - 82, 376, axisY - 122);
+  ctx.closePath();
+  ctx.fillStyle = fr.grad(376, axisY - 142, hornX0, axisY + 42, [
+    [0, C.cobalt, 0.92],
+    [0.6, C.cobaltLt, 0.84],
+    [1, C.cobalt, 0.7],
+  ]);
+  ctx.fill();
+  ctx.strokeStyle = rgba(C.ink, 0.75);
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+  fr.text('有限漆量（I 桶）', 295, axisY + 90, { font: 'serif', size: 22, color: C.cobalt, align: 'c' });
+
+  // 4. 古籍羊皮纸批注卡 + 朱砂「悖论」印章
+  const c1x = 1040, c1y = 148;
+  fr.line(950, axisY - 82, c1x + 90, c1y + 92, { w: 1.6, color: C.vermilion });
+  fr.circle(950, axisY - 82, 4.5, { fill: C.vermilion });
+  fr.rect(c1x + 5, c1y + 6, 440, 92, { r: 3, fill: '#8B744E', a: 0.28 });
+  fr.rect(c1x, c1y, 440, 92, { r: 3, fill: '#F4ECDA', color: C.vermilion, w: 1.8 });
+  fr.text('外表面积  S = ∞', c1x + 26, c1y + 32, { font: 'serif', size: 27, color: C.vermilion, align: 'l' });
+  fr.text('朱批：表面无限延伸 · 世间无足够颜料', c1x + 26, c1y + 66, { font: 'serifm', size: 16, color: C.inkSub, align: 'l' });
+  // 朱印章
+  fr.g({ at: [c1x + 394, c1y + 32], rot: -0.08 }, () => {
+    fr.rect(-24, -22, 48, 44, { r: 4, fill: C.vermilion, a: 0.9 });
+    fr.text('悖论', 0, 1, { font: 'serifh', size: 16, color: '#F7EFE0', align: 'c' });
+  });
+
+  const c2x = 835, c2y = 668;
+  fr.line(860, axisY + 62, c2x + 150, c2y, { w: 1.6, color: C.cobalt });
+  fr.circle(860, axisY + 62, 4.5, { fill: C.cobalt });
+  fr.rect(c2x + 5, c2y + 6, 420, 90, { r: 3, fill: '#8B744E', a: 0.28 });
+  fr.rect(c2x, c2y, 420, 90, { r: 3, fill: '#F4ECDA', color: C.cobalt, w: 1.8 });
+  fr.text('内部体积  V = π', c2x + 26, c2y + 31, { font: 'serif', size: 27, color: C.cobalt, align: 'l' });
+  fr.text('测算：积分收敛 · 恰好一桶盈满', c2x + 26, c2y + 65, { font: 'serifm', size: 16, color: C.inkSub, align: 'l' });
+
+  // 5. 底部字幕区：浅色古纸底上的高对比墨黑字幕（无生硬框，仅柔和底色过渡）
+  fr.rect(48, 836, W - 96, 198, {
+    fill: fr.grad(0, 836, 0, 1034, [
+      [0, C.paper, 0],
+      [0.35, C.paper, 0.88],
+      [1, '#E2D4B7', 0.96],
+    ]),
+  });
+  fr.line(180, 868, W - 180, 868, { w: 1, color: C.brass, a: 0.4 });
+  drawSubtitleRow(fr, [
+    { t: '装满它只需 ', c: C.ink },
+    { t: '一桶油漆', c: C.cobalt },
+    { t: '，可刷完它的表面，需要 ', c: C.ink },
+    { t: '无穷大桶', c: C.vermilion },
+    { t: '。', c: C.ink },
+  ], 946, 'serifh', 44, 3, { a: 0.14, c: '#5B4D3D', blur: 6 });
+
+  drawGrain(ctx, W, H, 202, 0.022, true);
+}
+
+/* ============================================================
+ * 画风 3：瑞士现代主义 · 极简数学实验室 (Swiss Math Lab)
+ * ============================================================ */
+function renderStyle3(fr, ctx, W, H) {
+  const C = {
+    bg: '#F3F2ED',
+    grid: '#D7D5CC',
+    gridMajor: '#C2BFB3',
+    ink: '#121418',
+    inkSub: '#5A606B',
+    cobalt: '#1A52E8',
+    cobaltLt: '#9CB8FF',
+    red: '#E62B1E',
+    card: '#FFFFFF',
+  };
+
+  // 1. 瑞士冷白建筑方格纸
+  fr.rect(0, 0, W, H, { fill: C.bg });
+  for (let x = 0; x <= W; x += 40) {
+    const maj = x % 160 === 0;
+    fr.line(x, 0, x, H, { w: maj ? 1.1 : 0.6, color: maj ? C.gridMajor : C.grid, a: 0.75 });
+  }
+  for (let y = 0; y <= H; y += 40) {
+    const maj = y % 160 === 0;
+    fr.line(0, y, W, y, { w: maj ? 1.1 : 0.6, color: maj ? C.gridMajor : C.grid, a: 0.75 });
+  }
+
+  // 超大瑞士平面装饰背景字（5% 极淡）
+  fr.text('y = 1/x', 1320, 290, { font: 'sansh', size: 170, color: C.ink, a: 0.045, align: 'c' });
+  fr.text('∞', 1640, 620, { font: 'sansh', size: 320, color: C.red, a: 0.055, align: 'c' });
+
+  // 2. 顶部瑞士网格标头
+  fr.rect(80, 52, 54, 54, { fill: C.ink });
+  fr.text('01', 107, 79, { font: 'mono', size: 22, color: '#FFFFFF', align: 'c' });
+  fr.text("GABRIEL'S HORN / 1641", 154, 65, { font: 'mono', size: 14, color: C.inkSub, align: 'l', track: 2 });
+  fr.text('无穷悖论 · 加百列号角', 154, 94, { font: 'sansh', size: 24, color: C.ink, align: 'l', track: 1 });
+
+  fr.rect(W - 360, 56, 280, 44, { fill: C.ink });
+  fr.text('画风 03 · 瑞士数学实验室', W - 220, 78, { font: 'sans', size: 16, color: '#FFFFFF', align: 'c', track: 1.5 });
+  fr.line(80, 126, W - 80, 126, { w: 2.5, color: C.ink });
+
+  // 3. 主体：锐利极简几何号角 + 实心电光钴蓝桶
+  const axisY = 468;
+  const hornX0 = 640, xScale = 195, rScale = 196;
+  const { top, bot } = hornGeometry(hornX0, axisY, xScale, rScale, 6.2, 120);
+  const hornEnd = hornX0 + 5.2 * xScale;
+
+  // 内部高反差纯色电光蓝填充
+  const polyAll = [...top, ...bot.slice().reverse()];
+  fr.poly(polyAll, {
+    close: true,
+    fill: fr.grad(hornX0, axisY - 120, hornEnd, axisY + 100, [
+      [0, C.cobalt, 0.28],
+      [0.5, C.cobalt, 0.16],
+      [1, C.cobalt, 0.06],
+    ]),
+  });
+
+  // 横向坐标尺度线
+  fr.line(hornX0 - 40, axisY, hornEnd + 130, axisY, { w: 1.4, color: C.inkSub, dash: [8, 6], a: 0.7 });
+  for (let xv = 1; xv <= 6; xv++) {
+    const tx = hornX0 + (xv - 1) * xScale;
+    fr.line(tx, axisY - 8, tx, axisY + 8, { w: 1.8, color: C.ink });
+    const ly = xv === 1 ? axisY - 26 : axisY + 24;
+    fr.text('x=' + xv, tx, ly, { font: 'mono', size: 12, color: C.inkSub, align: 'c' });
+  }
+
+  // 锐利截面环
+  [1.45, 2.1, 3.0, 4.2, 5.5].forEach((xv) => {
+    const cx = hornX0 + (xv - 1) * xScale;
+    const ry = rScale / xv;
+    const rx = Math.max(5, ry * 0.22);
+    fr.ellipse(cx, axisY, rx, ry, { color: C.ink, w: 1.6, a: 0.35 });
+  });
+
+  // 上下粗实国际警示红轮廓线（S = ∞）
+  fr.poly(top, { color: C.red, w: 5.5 });
+  fr.poly(bot, { color: C.red, w: 5.5 });
+
+  // 号角大口（锐利黑圈 + 钴蓝平面切片）
+  fr.ellipse(hornX0, axisY, 46, rScale, {
+    fill: fr.rgrad(hornX0, axisY, 8, rScale, [
+      [0, C.cobalt, 0.55],
+      [0.8, C.cobaltLt, 0.35],
+      [1, C.card, 0.8],
+    ]),
+    color: C.ink,
+    w: 4.5,
+  });
+
+  fr.line(hornEnd, axisY - 38, hornEnd + 120, axisY - 12, { w: 3, color: C.red, dash: [8, 6] });
+  fr.line(hornEnd, axisY + 38, hornEnd + 120, axisY + 12, { w: 3, color: C.red, dash: [8, 6] });
+  fr.rect(hornEnd + 15, axisY - 78, 108, 34, { fill: C.red });
+  fr.text('x → ∞', hornEnd + 69, axisY - 61, { font: 'mono', size: 18, color: '#FFFFFF', align: 'c' });
+
+  // 高对比瑞士海报几何油漆桶
+  fr.g({ at: [305, axisY - 108], rot: 0.64 }, () => {
+    fr.rect(-72, -88, 144, 176, { r: 4, fill: C.cobalt, color: C.ink, w: 4 });
+    fr.rect(-70, -24, 140, 48, { fill: '#FFFFFF', color: C.ink, w: 2 });
+    fr.text('1 BUCKET', 0, 0, { font: 'mono', size: 19, color: C.ink, align: 'c' });
+    fr.ellipse(0, -88, 72, 22, { fill: '#0E2E8A', color: C.ink, w: 3.5 });
+    fr.ellipse(0, -84, 58, 15, { fill: C.cobaltLt });
+    fr.ellipse(0, 88, 72, 20, { fill: C.cobalt, color: C.ink, w: 3.5 });
+    fr.arc(0, -82, 82, Math.PI * 1.15, Math.PI * 1.85, { color: C.ink, w: 3.5 });
+  });
+
+  // 干脆利落的纯色电光钴蓝液柱（从桶口右唇自然倾泻）
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(395, axisY - 142);
+  ctx.bezierCurveTo(476, axisY - 108, 526, axisY - 34, hornX0 - 4, axisY + 12);
+  ctx.lineTo(hornX0 - 4, axisY + 42);
+  ctx.bezierCurveTo(504, axisY - 2, 456, axisY - 82, 376, axisY - 122);
+  ctx.closePath();
+  ctx.fillStyle = C.cobalt;
+  ctx.fill();
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+  fr.text('VOLUME = 1 BUCKET', 295, axisY + 90, { font: 'mono', size: 17, color: C.cobalt, align: 'c' });
+
+  // 4. 瑞士网格白底硬边数据卡（带实心黑投影）
+  const c1x = 1040, c1y = 154;
+  fr.line(950, axisY - 76, c1x + 90, c1y + 92, { w: 2.5, color: C.red });
+  fr.circle(950, axisY - 76, 6, { fill: C.red, color: '#FFFFFF', w: 2 });
+  fr.rect(c1x + 8, c1y + 8, 440, 92, { fill: C.ink });
+  fr.rect(c1x, c1y, 440, 92, { fill: C.card, color: C.ink, w: 3 });
+  fr.rect(c1x, c1y, 12, 92, { fill: C.red });
+  fr.text('外表面积  S = ∞', c1x + 32, c1y + 32, { font: 'sansh', size: 26, color: C.red, align: 'l' });
+  fr.text('1/x 积分发散 · 无穷面积无法刷完', c1x + 32, c1y + 66, { font: 'sansm', size: 16, color: C.inkSub, align: 'l' });
+
+  const c2x = 835, c2y = 664;
+  fr.line(860, axisY + 62, c2x + 150, c2y, { w: 2.5, color: C.cobalt });
+  fr.circle(860, axisY + 62, 6, { fill: C.cobalt, color: '#FFFFFF', w: 2 });
+  fr.rect(c2x + 8, c2y + 8, 420, 90, { fill: C.ink });
+  fr.rect(c2x, c2y, 420, 90, { fill: C.card, color: C.ink, w: 3 });
+  fr.rect(c2x, c2y, 12, 90, { fill: C.cobalt });
+  fr.text('内部体积  V = π', c2x + 32, c2y + 31, { font: 'sansh', size: 26, color: C.cobalt, align: 'l' });
+  fr.text('1/x² 积分收敛 · 1 桶即可装满', c2x + 32, c2y + 65, { font: 'sansm', size: 16, color: C.inkSub, align: 'l' });
+
+  // 5. 底部瑞士极简字幕条
+  fr.line(80, 848, W - 80, 848, { w: 2, color: C.ink });
+  fr.rect(80, 850, W - 160, 175, { fill: C.bg, a: 0.92 });
+  drawSubtitleRow(fr, [
+    { t: '装满它只需 ', c: C.ink },
+    { t: '一桶油漆', c: C.cobalt },
+    { t: '，可刷完它的表面，需要 ', c: C.ink },
+    { t: '无穷大桶', c: C.red },
+    { t: '。', c: C.ink },
+  ], 946, 'sansh', 44, 2.5, null);
+
+  drawGrain(ctx, W, H, 303, 0.014, false);
+}
+
+async function render() {
+  await document.fonts.ready;
+  const idx = new URLSearchParams(location.search).get('style') || '1';
+  const W = 1920, H = 1080;
+  const cv = document.getElementById('c');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const fr = new Fr(ctx, W, H);
+
+  if (idx === '2') renderStyle2(fr, ctx, W, H);
+  else if (idx === '3') renderStyle3(fr, ctx, W, H);
+  else renderStyle1(fr, ctx, W, H);
+
+  window.STYLE_READY = true;
+}
+
+render().catch((e) => {
+  console.error(e);
+  window.STYLE_ERROR = String(e);
+});
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>加百列号角 · 高精重制版</title>
+<style>
+@font-face{font-family:"VK Serif";src:url("/engine/fonts/NotoSerifSC-VF.ttf");font-weight:200 900}
+@font-face{font-family:"VK Sans"; src:url("/engine/fonts/NotoSansSC-VF.ttf"); font-weight:100 900}
+@font-face{font-family:"VK Latin";src:url("/engine/fonts/CormorantGaramond.ttf");font-weight:300 700;font-style:normal;font-feature-settings:"lnum" 1}
+@font-face{font-family:"VK LatinI";src:url("/engine/fonts/CormorantGaramond-Italic.ttf");font-weight:300 700;font-style:italic}
+@font-face{font-family:"VK Mono"; src:url("/engine/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script src="/engine/vk.js"></script>
+<script>
+(function () {
+'use strict';
+const { clamp, rng, rgba } = VK;
+
+const FONTS = {
+  serif:  ['700', '"VK Serif"'],
+  serifm: ['500', '"VK Serif"'],
+  sans:   ['700', '"VK Sans"'],
+  sansm:  ['500', '"VK Sans"'],
+  sansr:  ['400', '"VK Sans"'],
+  latin:  ['400', '"VK Latin","VK Serif"'],
+  latini: ['italic 500', '"VK LatinI","VK Latin","VK Serif"'],
+  mono:   ['500', '"VK Mono","VK Sans"'],
+};
+
+class Fr {
+  constructor(ctx, w, h) { this.x = ctx; this.w = w; this.h = h; }
+  g(o, fn) {
+    const x = this.x; x.save();
+    if (o.a != null) x.globalAlpha *= clamp(o.a);
+    if (o.at) x.translate(o.at[0], o.at[1]);
+    if (o.rot) x.rotate(o.rot);
+    if (o.s != null) { const s = Array.isArray(o.s) ? o.s : [o.s, o.s]; x.scale(s[0], s[1]); }
+    fn(); x.restore();
+  }
+  clip(fn, draw) {
+    const x = this.x; x.save(); x.beginPath(); fn(x); x.clip(); draw(); x.restore();
+  }
+  glow(px, py, r, color = '#fff', a = 1) {
+    if (a <= 0 || r <= 0) return;
+    const x = this.x; x.save(); x.globalCompositeOperation = 'lighter';
+    const gr = x.createRadialGradient(px, py, 0, px, py, r);
+    gr.addColorStop(0, rgba(color, a));
+    gr.addColorStop(.32, rgba(color, a * .42));
+    gr.addColorStop(1, rgba(color, 0));
+    x.fillStyle = gr;
+    x.fillRect(px - r, py - r, r * 2, r * 2);
+    x.restore();
+  }
+  _paint(o) {
+    const x = this.x;
+    if (o.fill) {
+      x.save();
+      x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill;
+      if (o.glow && !o.color) { x.shadowColor = rgba(o.glowColor || o.fill, .85); x.shadowBlur = o.glow; }
+      x.fill(); x.restore();
+    }
+    if (o.color) {
+      x.save();
+      x.lineWidth = o.w == null ? 2 : o.w;
+      x.strokeStyle = typeof o.color === 'string' ? rgba(o.color, o.a == null ? 1 : o.a) : o.color;
+      x.lineCap = o.cap || 'round';
+      x.lineJoin = o.join || 'round';
+      x.setLineDash(o.dash || []);
+      if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color, .85); x.shadowBlur = o.glow; }
+      x.stroke(); x.restore();
+    }
+  }
+  line(x1, y1, x2, y2, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); this._paint(o); x.restore(); }
+  arc(cx, cy, r, a0, a1, o = {}) { const x = this.x; x.save(); x.beginPath(); x.arc(cx, cy, r, a0, a1); this._paint(o); x.restore(); }
+  poly(pts, o = {}) {
+    const x = this.x; x.save(); x.beginPath();
+    x.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]);
+    if (o.close) x.closePath();
+    this._paint(o); x.restore();
+  }
+  circle(cx, cy, r, o = {}) { this.ellipse(cx, cy, r, r, o); }
+  ellipse(cx, cy, rx, ry, o = {}) { const x = this.x; x.save(); x.beginPath(); x.ellipse(cx, cy, rx, ry, o.rot || 0, 0, Math.PI * 2); this._paint(o); x.restore(); }
+  ellipseArc(cx, cy, rx, ry, a0, a1, o = {}) { const x = this.x; x.save(); x.beginPath(); x.ellipse(cx, cy, rx, ry, o.rot || 0, a0, a1, !!o.ccw); this._paint(o); x.restore(); }
+  rect(px, py, w, h, o = {}) { const x = this.x; x.save(); x.beginPath(); if (o.r) x.roundRect(px, py, w, h, o.r); else x.rect(px, py, w, h); this._paint(o); x.restore(); }
+  grad(x0, y0, x1, y1, stops) { const g = this.x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  rgrad(cx, cy, r0, r1, stops) { const g = this.x.createRadialGradient(cx, cy, r0, cx, cy, r1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  text(str, px, py, o = {}) {
+    const a = o.a == null ? 1 : o.a; if (a <= 0 || !str) return 0;
+    const x = this.x; x.save();
+    const f = FONTS[o.font || 'sans'] || FONTS.sans, s = o.size || 24;
+    x.font = `${f[0]} ${s}px ${f[1]}`; x.letterSpacing = (o.track || 0) + 'px'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    const w = x.measureText(str).width - (o.track || 0), al = o.align || 'c';
+    const lx = al === 'c' ? px - w / 2 : al === 'r' ? px - w : px;
+    x.globalAlpha *= clamp(a);
+    if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color || '#fff', .78); x.shadowBlur = o.glow; }
+    else if (o.shadow) { x.shadowColor = rgba(o.shadowColor || '#000', o.shadow); x.shadowBlur = o.shadowBlur || 14; x.shadowOffsetY = o.shadowY || 3; }
+    x.fillStyle = o.grad ? this.grad(0, py - s * .52, 0, py + s * .52, o.grad) : rgba(o.color || '#fff', 1);
+    x.fillText(str, lx, py); x.restore();
+    return w;
+  }
+}
+
+function drawGrain(ctx, w, h, seed, alpha) {
+  const r = rng(seed);
+  ctx.save();
+  for (let i = 0; i < 3000; i++) {
+    const px = r() * w, py = r() * h;
+    ctx.fillStyle = r() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha * 1.5})`;
+    ctx.fillRect(px, py, 1.5, 1.5);
+  }
+  ctx.restore();
+}
+
+function drawSubtitleRow(fr, parts, baseY, fontKey, size, track) {
+  const x = fr.x;
+  const f = FONTS[fontKey];
+  x.save();
+  x.font = `${f[0]} ${size}px ${f[1]}`;
+  x.letterSpacing = track + 'px';
+  const widths = parts.map(p => x.measureText(p.t).width);
+  const total = widths.reduce((a, b) => a + b, 0);
+  x.restore();
+  let cur = 960 - total / 2;
+  parts.forEach((p, idx) => {
+    fr.text(p.t, cur, baseY, {
+      font: fontKey, size, color: p.c, align: 'l', track,
+      glow: p.glow || 0, glowColor: p.glowColor || p.c,
+      shadow: 0.9, shadowColor: '#000', shadowBlur: 18,
+    });
+    cur += widths[idx];
+  });
+}
+
+/* 局部坐标转世界坐标 */
+function toWorld(cx, cy, rot, lx, ly) {
+  const c = Math.cos(rot), s = Math.sin(rot);
+  return [cx + lx * c - ly * s, cy + lx * s + ly * c];
+}
+
+/* 绘制立体金属水滴（带琥珀暗边缘 + 金核 + 白色镜面高光） */
+function drawGoldDroplet(fr, x, y, r, stretch = 1, rot = 0) {
+  fr.g({ at: [x, y], rot }, () => {
+    fr.ellipse(0, 0, r * 0.95, r * stretch, {
+      fill: fr.rgrad(-r * 0.28, -r * 0.3 * stretch, r * 0.1, r * 1.15 * stretch, [
+        [0, '#FFF8DF', 1],
+        [0.35, '#F6CE6C', 0.98],
+        [0.78, '#BA7212', 0.96],
+        [1, '#582F03', 0.95],
+      ]),
+      color: '#462502',
+      w: 0.8,
+    });
+    fr.circle(-r * 0.26, -r * 0.28 * stretch, Math.max(1.2, r * 0.22), { fill: '#FFFFFF', a: 0.92 });
+  });
+}
+
+/* ============================================================
+ * 画风 01 高精重制版：物理重力流金油漆 + 光学玻璃号角 + 激光扫描
+ * ============================================================ */
+function renderHQ() {
+  const W = 1920, H = 1080;
+  const cv = document.getElementById('c');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const fr = new Fr(ctx, W, H);
+
+  const C = {
+    bg: '#03050A',
+    bgGlow: '#0B182E',
+    silver: '#80D9FF',
+    gold: '#F2C35B',
+    goldDeep: '#995809',
+    goldHi: '#FFF3CC',
+    red: '#FF2A58',
+    text: '#F5F7FA',
+    sub: '#8B9EB8',
+  };
+
+  // 1. 深空底 + 中心光池 + 极淡星尘与极坐标参考环
+  fr.rect(0, 0, W, H, { fill: C.bg });
+  fr.rect(0, 0, W, H, {
+    fill: fr.rgrad(W * 0.50, H * 0.44, 40, W * 0.65, [
+      [0, C.bgGlow, 0.82],
+      [0.55, '#060E1E', 0.42],
+      [1, C.bg, 0],
+    ]),
+  });
+
+  const r = rng(164199);
+  for (let i = 0; i < 200; i++) {
+    fr.circle(r() * W, r() * H, 0.5 + r() * 1.4, { fill: r() > 0.22 ? '#D9EBFF' : C.goldHi, a: 0.10 + r() * 0.48 });
+  }
+  fr.circle(960, 445, 290, { color: C.silver, w: 0.8, a: 0.07 });
+  fr.circle(960, 445, 480, { color: C.silver, w: 0.8, a: 0.05, dash: [5, 9] });
+
+  // 2. 顶部极简章节标与画风徽章
+  fr.text('01', 96, 68, { font: 'mono', size: 16, color: C.sub, align: 'l' });
+  fr.text('无穷悖论', 136, 67, { font: 'serifm', size: 22, color: C.text, align: 'l', track: 3 });
+  fr.text("GABRIEL'S HORN · TORRICELLI 1641", 268, 68, { font: 'mono', size: 12.5, color: C.sub, align: 'l', a: 0.72, track: 2 });
+  fr.line(96, 90, 500, 90, { w: 1, color: C.silver, a: 0.25 });
+
+  fr.rect(W - 368, 48, 272, 36, { r: 18, fill: '#081120', a: 0.88, color: C.gold, w: 1.2 });
+  fr.text('画风 01 · 高精物理质感版', W - 232, 66, { font: 'sansm', size: 14.5, color: C.gold, align: 'c', track: 1.2 });
+
+  // 3. 加百列号角基础几何参数
+  const axisY = 445;
+  const hornX0 = 665, xScale = 190, rScale = 186;
+  const xMax = 6.2;
+  const hornEnd = hornX0 + (xMax - 1) * xScale; // 1653
+  const steps = 140;
+  const topIn = [], botIn = [], topOut = [], botOut = [];
+  for (let i = 0; i <= steps; i++) {
+    const xv = 1 + (i / steps) * (xMax - 1);
+    const px = hornX0 + (xv - 1) * xScale;
+    const rad = rScale / xv;
+    const wall = Math.max(2, 6.5 / Math.sqrt(xv));
+    topIn.push([px, axisY - rad]);
+    botIn.push([px, axisY + rad]);
+    topOut.push([px, axisY - rad - wall]);
+    botOut.push([px, axisY + rad + wall]);
+  }
+  const innerAll = [...topIn, ...botIn.slice().reverse()];
+  const outerAll = [...topOut, ...botOut.slice().reverse()];
+
+  // 3A. 光学玻璃号角后壁（半透明深冷蓝玻璃腔体）
+  fr.poly(outerAll, {
+    close: true,
+    fill: fr.grad(hornX0, axisY - rScale, hornX0, axisY + rScale, [
+      [0, '#4F88B8', 0.16],
+      [0.25, '#193556', 0.12],
+      [0.80, '#0D1E33', 0.18],
+      [1, '#3A6B96', 0.14],
+    ]),
+  });
+
+  // 号角大口后半侧内壁（椭圆形深腔）
+  fr.ellipse(hornX0, axisY, 48, rScale, {
+    fill: fr.rgrad(hornX0 + 18, axisY, 8, rScale, [
+      [0, '#10223A', 0.72],
+      [0.75, '#071221', 0.85],
+      [1, '#1B3A5C', 0.6],
+    ]),
+  });
+
+  // LAYER 1（远景）：号角开口远唇（左半弧 π/2 → 3π/2）+ 激光/结构椭圆环后半弧
+  fr.ellipseArc(hornX0, axisY, 48, rScale, Math.PI * 0.5, Math.PI * 1.5, { color: C.silver, w: 3.4, a: 0.42 });
+  fr.ellipseArc(hornX0, axisY, 44, rScale - 3, Math.PI * 0.5, Math.PI * 1.5, { color: '#FFFFFF', w: 1.0, a: 0.45 });
+  [1.45, 2.1, 3.0, 4.2, 5.5].forEach((xv) => {
+    const cx = hornX0 + (xv - 1) * xScale;
+    const ry = rScale / xv;
+    const rx = Math.max(4.5, ry * 0.22);
+    fr.ellipseArc(cx, axisY, rx, ry, Math.PI * 0.5, Math.PI * 1.5, { color: C.silver, w: 1.0, a: 0.16 });
+  });
+  for (let xv = 1.25; xv <= 3.1; xv += 0.26) {
+    const cx = hornX0 + (xv - 1) * xScale;
+    const ry = rScale / xv + 4;
+    const rx = Math.max(5, ry * 0.22);
+    fr.ellipseArc(cx, axisY, rx, ry, Math.PI * 0.5, Math.PI * 1.5, { color: C.red, w: 0.8, a: 0.22, dash: [3, 4] });
+  }
+  const scanXv = 3.1;
+  const scanCx = hornX0 + (scanXv - 1) * xScale;
+  const scanRy = rScale / scanXv + 4;
+  fr.ellipseArc(scanCx, axisY, scanRy * 0.22, scanRy, Math.PI * 0.5, Math.PI * 1.5, { color: C.red, w: 1.8, a: 0.45 });
+
+  // 3B. 号角内部充满的液态流金（真实水平液面 y = axisY - 44，x >= 4.22 完全浸没，大口处含三维椭圆液面切片）
+  const liqY = axisY - 44;
+  // 计算 x = 1..6.2 的水平液面交点 x = 186/44 ≈ 4.227
+  const liqTop = [];
+  for (let i = 0; i <= steps; i++) {
+    const xv = 1 + (i / steps) * (xMax - 1);
+    const px = hornX0 + (xv - 1) * xScale;
+    const rad = rScale / xv;
+    liqTop.push([px, Math.max(liqY, axisY - rad)]);
+  }
+  const liqPoly = [...liqTop, ...botIn.slice().reverse()];
+
+  // 合并大口前端半椭圆体积，消除 x = hornX0 处的竖直平切感
+  const drawFluidBody = (x) => {
+    x.moveTo(hornX0, liqY);
+    for (let i = 0; i < liqTop.length; i++) x.lineTo(liqTop[i][0], liqTop[i][1]);
+    for (let i = botIn.length - 1; i >= 0; i--) x.lineTo(botIn[i][0], botIn[i][1]);
+    // 沿大口椭圆下半弧从 (hornX0, axisY+rScale) 绕左侧回到 (hornX0, liqY)
+    const aStart = Math.PI * 0.5;
+    const aEnd = Math.PI + Math.asin(clamp((axisY - liqY) / rScale, 0, 1));
+    for (let k = 1; k <= 40; k++) {
+      const a = aStart + (aEnd - aStart) * (k / 40);
+      x.lineTo(hornX0 + 46 * Math.cos(a), axisY + rScale * Math.sin(a));
+    }
+    x.closePath();
+  };
+
+  fr.clip(drawFluidBody, () => {
+    fr.rect(hornX0 - 60, liqY - 10, hornEnd - hornX0 + 80, rScale + 60, {
+      fill: fr.grad(hornX0, liqY, hornX0, axisY + rScale, [
+        [0, '#FFEFA8', 0.88],
+        [0.18, '#F2BC49', 0.90],
+        [0.58, '#C87E12', 0.92],
+        [0.90, '#784004', 0.95],
+        [1, '#4C2601', 0.96],
+      ]),
+    });
+    // 沿水平方向的透射金辉（越往细端越亮）
+    fr.rect(hornX0 - 60, liqY - 10, hornEnd - hornX0 + 80, rScale + 60, {
+      fill: fr.grad(hornX0, axisY, hornEnd, axisY, [
+        [0, '#FFD978', 0.08],
+        [0.45, '#FFE89E', 0.25],
+        [0.85, '#FFF3C4', 0.42],
+        [1, '#FFE699', 0.35],
+      ]),
+    });
+  });
+
+  // 号角大口处的真实水平液面透视椭圆（宽度随 liqY 位置精确匹配号角内径）
+  const mouthHalfW = 45 * Math.sqrt(Math.max(0, 1 - Math.pow((axisY - liqY) / rScale, 2)));
+  const surfRightX = hornX0 + (rScale / 44 - 1) * xScale;
+  // 水平液面上的高光薄膜（从大口左内壁延伸到 x = 4.22 交点）
+  fr.poly([
+    [hornX0 - mouthHalfW, liqY],
+    [surfRightX, liqY],
+    [hornX0 + mouthHalfW, liqY + 8],
+    [hornX0 - mouthHalfW * 0.6, liqY + 11],
+  ], {
+    close: true,
+    fill: fr.grad(hornX0, liqY, surfRightX, liqY, [
+      [0, '#FFF8D8', 0.68],
+      [0.4, '#F6CA60', 0.42],
+      [1, '#FFE89A', 0.16],
+    ]),
+  });
+  // 大口液面与前玻璃壁交界的高亮半月弯线
+  fr.line(hornX0 - mouthHalfW, liqY, hornX0 + mouthHalfW, liqY, { w: 2.2, color: '#FFF7D6', a: 0.78 });
+
+  // 3C. 倾倒撞击点（精准落在号角开口内腔水平液面 x = hornX0 + 10, y = liqY + 2）周围的三重椭圆形波纹涟漪
+  const impactX = hornX0 + 10, impactY = liqY + 2;
+  [1, 2, 3].forEach((k) => {
+    fr.ellipse(impactX, impactY, 15 * k, 4.8 * k, {
+      color: '#FFF4C8',
+      w: 2.0 - k * 0.4,
+      a: 0.88 - k * 0.22,
+      glow: 8,
+      glowColor: C.gold,
+    });
+  });
+  fr.glow(impactX, impactY, 85, C.gold, 0.58);
+
+  // 3D. 物理金属油漆桶（位于号角左上方，自然向下倾倒）
+  const bCx = 300, bCy = 232, bRot = 0.72; // ~41° 顺时针倾斜
+  const lugFront = toWorld(bCx, bCy, bRot, 0, -54);   // 桶身前侧中央铰接耳扣
+  const lugBack = toWorld(bCx, bCy, bRot, 18, -66);   // 桶身背面隐藏耳扣（仅露下段提手）
+  const gripPos = [lugFront[0] - 8, lugFront[1] + 158]; // 垂直悬垂在耳扣正下方的握把
+
+  // 背面半段金属提手（从桶身后方垂下连接到握把，被桶身自然遮挡上段）
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(lugBack[0], lugBack[1]);
+  ctx.quadraticCurveTo(lugBack[0] + 12, lugBack[1] + 90, gripPos[0] + 12, gripPos[1]);
+  ctx.strokeStyle = '#334254';
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.restore();
+
+  // 桶身主体（局部倾斜坐标系）
+  fr.g({ at: [bCx, bCy], rot: bRot }, () => {
+    // 圆柱体多段拉丝不锈钢金属着色（含来自右上金漆的暖色漫反射）
+    fr.rect(-74, -88, 148, 176, {
+      r: 8,
+      fill: fr.grad(-74, 0, 74, 0, [
+        [0, '#0E141D', 1],
+        [0.18, '#2C3A4E', 1],
+        [0.36, '#8FA5BF', 1],
+        [0.48, '#D7E5F5', 1],
+        [0.64, '#3D4D63', 1],
+        [0.86, '#1E2736', 1],
+        [1, '#4C3D28', 1],
+      ]),
+      color: '#5C738F',
+      w: 1.6,
+    });
+
+    // 两条工业压印加强筋环
+    [-38, 44].forEach((ry) => {
+      fr.line(-74, ry, 74, ry, { w: 3.5, color: '#0B1018', a: 0.7 });
+      fr.line(-74, ry + 2.5, 74, ry + 2.5, { w: 1.5, color: '#A9BED6', a: 0.55 });
+    });
+
+    // 哑光黑金贴标带（随圆柱曲率同步明暗）
+    fr.rect(-73, -24, 146, 52, {
+      fill: fr.grad(-73, 0, 73, 0, [
+        [0, '#0B0F16', 0.96],
+        [0.42, '#282520', 0.96],
+        [0.72, '#14171D', 0.96],
+        [1, '#090C11', 0.96],
+      ]),
+      color: C.gold,
+      w: 1.2,
+    });
+    fr.text('1 BUCKET · V = π', 0, 2, { font: 'mono', size: 15, color: C.goldHi, align: 'c', track: 0.5 });
+
+    // 桶底卷边金属环
+    fr.ellipse(0, 88, 74, 21, {
+      fill: fr.grad(-74, 0, 74, 0, [[0, '#131A24', 1], [0.45, '#7288A3', 1], [1, '#1A222E', 1]]),
+      color: '#8DA3BD',
+      w: 1.8,
+    });
+
+    // 前侧中央铰接耳扣底座与铆钉
+    fr.rect(-8, -62, 16, 18, { r: 4, fill: '#8CA2BC', color: '#18212E', w: 1.4 });
+    fr.circle(0, -54, 4, { fill: '#E3EFFC', color: '#2C3A4E', w: 1 });
+
+    // 桶口内部暗腔 + 金属卷边环
+    fr.ellipse(0, -88, 76, 23, { fill: '#0A1018', color: '#B4C8DF', w: 3.2 });
+    fr.ellipse(0, -88, 71, 19, { color: '#394B63', w: 1.5 });
+
+    // 桶内倾斜液态金漆（剪裁在桶口椭圆形内，倾斜贴向右下方倒出口）
+    fr.clip((x) => {
+      x.ellipse(0, -88, 70, 18, 0, 0, Math.PI * 2);
+    }, () => {
+      fr.ellipse(18, -84, 64, 22, {
+        fill: fr.rgrad(24, -88, 4, 60, [
+          [0, '#FFF6D6', 1],
+          [0.45, '#F5C451', 0.98],
+          [0.9, '#9F5C0A', 0.96],
+          [1, '#5A2F02', 0.96],
+        ]),
+      });
+    });
+
+    // 桶口金属下唇上方被金漆漫过的一小段湿润液唇
+    fr.ellipse(54, -85, 20, 7, { fill: '#F8CB5C' });
+    fr.ellipse(56, -87, 14, 4, { fill: '#FFF4C8', a: 0.9 });
+  });
+
+  // 前景重力垂挂刚性提手（从前耳扣 lugFront 笔直向下垂挂到水平握把，完全符合重力与刚体铰接）
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(lugFront[0], lugFront[1]);
+  ctx.quadraticCurveTo(lugFront[0] - 10, lugFront[1] + 88, gripPos[0] - 14, gripPos[1]);
+  ctx.strokeStyle = '#536780';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.strokeStyle = '#C7DAEE';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.restore();
+  // 提手底部的水平哑光黑防滑握把套
+  fr.rect(gripPos[0] - 20, gripPos[1] - 7, 44, 14, { r: 7, fill: '#10161F', color: '#6E85A1', w: 1.5 });
+  fr.circle(lugFront[0], lugFront[1], 3.5, { fill: '#EFF6FF' });
+
+  // 3E. 重力抛物线浓稠金漆流体（直接从桶口内部溢出上唇连续垂落，无断缝）
+  const rimTop = toWorld(bCx, bCy, bRot, 44, -88);   // 溢出上唇
+  const rimBot = toWorld(bCx, bCy, bRot, 72, -82);   // 溢出下唇
+
+  // 液柱轨迹闭合路径（先宽后略收窄，符合重力加速度连续性方程）
+  const drawStreamPath = (x) => {
+    x.moveTo(rimTop[0], rimTop[1]);
+    x.bezierCurveTo(rimTop[0] + 108, rimTop[1] + 22, impactX - 42, impactY - 140, impactX + 9, impactY + 4);
+    x.lineTo(impactX - 11, impactY + 6);
+    x.bezierCurveTo(impactX - 66, impactY - 122, rimBot[0] + 82, rimBot[1] + 34, rimBot[0] - 8, rimBot[1] + 10);
+    x.closePath();
+  };
+
+  // 第 1 层：液柱本体与深焦糖边缘体积阴影
+  fr.clip(drawStreamPath, () => {
+    fr.rect(350, 180, 380, 360, {
+      fill: fr.grad(395, 215, 675, 490, [
+        [0, '#F8CE65', 0.98],
+        [0.45, '#E9A72B', 0.98],
+        [0.85, '#CF8113', 0.98],
+        [1, '#FFF1BA', 0.98],
+      ]),
+    });
+    // 下边缘暗焦糖阴影（模拟圆柱截面受光）
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(rimBot[0] - 8, rimBot[1] + 10);
+    ctx.bezierCurveTo(rimBot[0] + 82, rimBot[1] + 34, impactX - 66, impactY - 122, impactX - 11, impactY + 6);
+    ctx.strokeStyle = '#6E3803';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+
+    // 上边缘锋利镜面高光带（体现浓稠液体光泽）
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(rimTop[0] + 4, rimTop[1] + 6);
+    ctx.bezierCurveTo(rimTop[0] + 102, rimTop[1] + 28, impactX - 48, impactY - 134, impactX + 2, impactY - 2);
+    ctx.strokeStyle = 'rgba(255, 251, 232, 0.92)';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // 桶口下方挂着的 2 颗粘稠拉丝垂珠
+  drawGoldDroplet(fr, rimBot[0] - 10, rimBot[1] + 24, 5.5, 1.65, 0.08);
+  drawGoldDroplet(fr, rimBot[0] - 24, rimBot[1] + 14, 3.8, 1.45, 0.12);
+
+  // 撞击液池飞溅起的 11 颗立体飞溅水珠（围绕 impactX, impactY）
+  const splashes = [
+    [-34, -22, 4.2, 1.25, -0.5], [-46, -42, 3.0, 1.35, -0.4], [-22, -48, 2.5, 1.2, -0.2],
+    [28, -28, 4.6, 1.3, 0.45],  [44, -44, 3.2, 1.35, 0.6],  [56, -18, 2.6, 1.15, 0.7],
+    [-16, -26, 2.8, 1.1, -0.15], [16, -34, 3.4, 1.2, 0.25],  [-56, -14, 2.8, 1.2, -0.7],
+    [36, -12, 2.4, 1.1, 0.55],   [8, -54, 2.2, 1.25, 0.1],
+  ];
+  splashes.forEach(([dx, dy, sr, st, rt]) => {
+    drawGoldDroplet(fr, impactX + dx, impactY + dy, sr, st, rt);
+  });
+
+  // 3F. LAYER 3（前景透明玻璃前壁与前半弧）：绝对不遮挡进入开口左侧的液柱
+  // 上下玻璃管壁透明高光带
+  fr.poly(topIn, { color: 'rgba(180, 228, 255, 0.52)', w: 2.0 });
+  fr.poly(botIn, { color: 'rgba(140, 200, 240, 0.35)', w: 1.6 });
+  const glassSpec = topIn.map(([px, py], i) => {
+    const xv = 1 + (i / steps) * (xMax - 1);
+    const rad = rScale / xv;
+    return [px, py + Math.max(2.5, rad * 0.12)];
+  });
+  fr.poly(glassSpec, { color: 'rgba(235, 248, 255, 0.32)', w: 4.0 });
+
+  // 结构椭圆环前半弧（-π/2 → +π/2）
+  [1.45, 2.1, 3.0, 4.2, 5.5].forEach((xv) => {
+    const cx = hornX0 + (xv - 1) * xScale;
+    const ry = rScale / xv;
+    const rx = Math.max(4.5, ry * 0.22);
+    fr.ellipseArc(cx, axisY, rx, ry, -Math.PI * 0.5, Math.PI * 0.5, { color: C.silver, w: 1.2, a: 0.32 });
+  });
+
+  // 号角开口近唇右半弧（-π/2 → +π/2，位于液柱进入口部之后的右侧前景，形成真实三维遮挡）
+  fr.ellipseArc(hornX0, axisY, 48, rScale, -Math.PI * 0.5, Math.PI * 0.5, { color: C.silver, w: 4.4, a: 0.78, glow: 10 });
+  fr.ellipseArc(hornX0, axisY, 44, rScale - 3, -Math.PI * 0.5, Math.PI * 0.5, { color: '#FFFFFF', w: 1.5, a: 0.90 });
+
+  // 3G. 外表面激光测绘（S = ∞，发光激光红线 + 前半弧高亮扫描圈）
+  fr.poly(topOut, { color: C.red, w: 3.4, glow: 14, glowColor: C.red });
+  fr.poly(botOut, { color: C.red, w: 3.4, glow: 14, glowColor: C.red });
+
+  for (let xv = 1.25; xv <= 3.1; xv += 0.26) {
+    const cx = hornX0 + (xv - 1) * xScale;
+    const ry = rScale / xv + 4;
+    const rx = Math.max(5, ry * 0.22);
+    fr.ellipseArc(cx, axisY, rx, ry, -Math.PI * 0.5, Math.PI * 0.5, { color: C.red, w: 1.0, a: 0.38, dash: [3, 4] });
+  }
+  // 主动激光扫描圈前半弧（高亮发光，真正环抱号角外壁）
+  fr.ellipseArc(scanCx, axisY, scanRy * 0.22, scanRy, -Math.PI * 0.5, Math.PI * 0.5, { color: C.red, w: 2.8, glow: 14, glowColor: C.red });
+  fr.glow(scanCx, axisY - scanRy, 36, C.red, 0.95);
+  fr.circle(scanCx, axisY - scanRy, 4.5, { fill: '#FFFFFF', glow: 12, glowColor: C.red });
+
+  // 右端无穷延展虚线 + 极细底坐标标尺
+  fr.line(hornEnd, axisY - 36, hornEnd + 135, axisY - 10, { w: 2, color: C.red, dash: [6, 7], a: 0.85 });
+  fr.line(hornEnd, axisY + 36, hornEnd + 135, axisY + 10, { w: 2, color: C.red, dash: [6, 7], a: 0.85 });
+  fr.text('x → ∞', hornEnd + 78, axisY - 56, { font: 'latini', size: 30, color: C.red, align: 'c', glow: 8 });
+
+  // 底部精密标尺（y = 665）
+  const rulerY = 664;
+  fr.line(hornX0, rulerY, hornEnd + 80, rulerY, { w: 1, color: C.sub, a: 0.35 });
+  for (let xv = 1; xv <= 6; xv++) {
+    const tx = hornX0 + (xv - 1) * xScale;
+    fr.line(tx, rulerY - 6, tx, rulerY + 6, { w: 1.4, color: C.silver, a: 0.65 });
+    fr.text('x=' + xv, tx, rulerY + 22, { font: 'mono', size: 12, color: C.sub, align: 'c', a: 0.78 });
+  }
+
+  // 桶下说明
+  fr.text('有限油漆 · 1 桶', 260, 412, { font: 'sansm', size: 21, color: C.gold, align: 'c' });
+
+  // 4. 两组引线数据卡（零重叠，避让主体与底部标尺）
+  const c1x = 1090, c1y = 148;
+  fr.line(scanCx + 24, axisY - scanRy, c1x + 90, c1y + 92, { w: 1.6, color: C.red, a: 0.9 });
+  fr.circle(scanCx + 24, axisY - scanRy, 4.5, { fill: C.red, glow: 10 });
+  fr.rect(c1x, c1y, 445, 92, { r: 10, fill: '#060B16', a: 0.9, color: C.red, w: 1.6 });
+  fr.text('外表面积  S = ∞', c1x + 26, c1y + 32, { font: 'sans', size: 26, color: C.red, align: 'l' });
+  fr.text('调和级数 1/x 积分发散 · 永远刷不完', c1x + 26, c1y + 66, { font: 'sansr', size: 16.5, color: C.sub, align: 'l' });
+
+  const c2x = 850, c2y = 716;
+  fr.line(895, axisY + 95, c2x + 150, c2y, { w: 1.6, color: C.gold, a: 0.9 });
+  fr.circle(895, axisY + 95, 4.5, { fill: C.gold, glow: 10 });
+  fr.rect(c2x, c2y, 435, 88, { r: 10, fill: '#060B16', a: 0.9, color: C.gold, w: 1.6 });
+  fr.text('内部体积  V = π', c2x + 26, c2y + 30, { font: 'sans', size: 26, color: C.gold, align: 'l' });
+  fr.text('1/x² 积分收敛 · 恰好 1 桶即可装满', c2x + 26, c2y + 63, { font: 'sansr', size: 16.5, color: C.sub, align: 'l' });
+
+  // 5. 底部单行字幕安全区
+  fr.rect(0, 840, W, 240, {
+    fill: fr.grad(0, 840, 0, H, [
+      [0, C.bg, 0],
+      [0.45, '#020408', 0.85],
+      [1, '#020408', 0.96],
+    ]),
+  });
+  drawSubtitleRow(fr, [
+    { t: '装满它只需 ', c: C.text },
+    { t: '一桶油漆', c: C.goldHi, glow: 10, glowColor: C.gold },
+    { t: '，可刷完它的表面，需要 ', c: C.text },
+    { t: '无穷大桶', c: C.red, glow: 14 },
+    { t: '。', c: C.text },
+  ], 954, 'serif', 44, 3);
+
+  drawGrain(ctx, W, H, 1641, 0.022);
+}
+
+async function main() {
+  await document.fonts.ready;
+  renderHQ();
+  window.HQ_READY = true;
+}
+
+main().catch((e) => {
+  console.error(e);
+  window.HQ_ERROR = String(e);
+});
+})();
+</script>
+</body>
+</html>

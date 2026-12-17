@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>加百列号角 · 抖音三版封面</title>
+<style>
+@font-face{font-family:"VK Serif";src:url("engine/fonts/NotoSerifSC-VF.ttf");font-weight:200 900}
+@font-face{font-family:"VK Sans"; src:url("engine/fonts/NotoSansSC-VF.ttf"); font-weight:100 900}
+@font-face{font-family:"VK Latin";src:url("engine/fonts/CormorantGaramond.ttf");font-weight:300 700;font-style:normal;font-feature-settings:"lnum" 1}
+@font-face{font-family:"VK Mono"; src:url("engine/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="c"></canvas>
+<script src="engine/vk.js"></script>
+<script src="shared_visuals.js"></script>
+<script>
+(function () {
+'use strict';
+const { W: _W, clamp, rng, rgba } = VK;
+const { COL, drawHornSystem, drawCalloutCard } = window.SV;
+
+const FONTS = {
+  serif:  ['700', '"VK Serif"'],
+  serifm: ['500', '"VK Serif"'],
+  serifh: ['900', '"VK Serif"'],
+  sans:   ['700', '"VK Sans"'],
+  sansm:  ['500', '"VK Sans"'],
+  sansr:  ['400', '"VK Sans"'],
+  latin:  ['600', '"VK Latin","VK Serif"'],
+  mono:   ['500', '"VK Mono","VK Sans"'],
+};
+
+class MiniFr {
+  constructor(ctx, w, h) { this.x = ctx; this.w = w; this.h = h; }
+  g(o, fn) {
+    const x = this.x; x.save();
+    if (o.a != null) x.globalAlpha *= clamp(o.a);
+    if (o.at) x.translate(o.at[0], o.at[1]);
+    if (o.rot) x.rotate(o.rot);
+    if (o.s != null) { const s = Array.isArray(o.s) ? o.s : [o.s, o.s]; x.scale(s[0], s[1]); }
+    fn(); x.restore();
+  }
+  glow(px, py, r, color = '#fff', a = 1) {
+    if (a <= 0 || r <= 0) return;
+    const x = this.x; x.save(); x.globalCompositeOperation = 'lighter';
+    const gr = x.createRadialGradient(px, py, 0, px, py, r);
+    gr.addColorStop(0, rgba(color, a)); gr.addColorStop(.32, rgba(color, a * .42)); gr.addColorStop(1, rgba(color, 0));
+    x.fillStyle = gr; x.fillRect(px - r, py - r, r * 2, r * 2); x.restore();
+  }
+  spark(px, py, r, color = '#F8D893', a = 1) {
+    this.glow(px, py, r * 4.2, color, a * .34);
+    this.glow(px, py, r * 1.6, color, a * .8);
+    this.glow(px, py, r * .8, '#ffffff', a);
+  }
+  _paint(o) {
+    const x = this.x;
+    if (o.fill) {
+      x.save(); x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill;
+      if (o.glow && !o.color) { x.shadowColor = rgba(o.glowColor || o.fill, .85); x.shadowBlur = o.glow; }
+      x.fill(); x.restore();
+    }
+    if (o.color) {
+      x.save(); x.lineWidth = o.w == null ? 2 : o.w;
+      x.strokeStyle = typeof o.color === 'string' ? rgba(o.color, o.a == null ? 1 : o.a) : o.color;
+      x.lineCap = o.cap || 'round'; x.lineJoin = o.join || 'round'; x.setLineDash(o.dash || []);
+      if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color, .85); x.shadowBlur = o.glow; }
+      x.stroke(); x.restore();
+    }
+  }
+  line(x1, y1, x2, y2, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); this._paint(o); x.restore(); }
+  arc(cx, cy, r, a0, a1, o = {}) { this.ellipse(cx, cy, r, r, Object.assign({}, o, { a0, a1 })); }
+  poly(pts, o = {}) {
+    const x = this.x; x.save(); x.beginPath();
+    x.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]);
+    if (o.close) x.closePath();
+    this._paint(o); x.restore();
+  }
+  circle(cx, cy, r, o = {}) { this.ellipse(cx, cy, r, r, o); }
+  ellipse(cx, cy, rx, ry, o = {}) {
+    if (rx <= 0 || ry <= 0) return;
+    const x = this.x; x.save(); x.beginPath();
+    x.ellipse(cx, cy, rx, ry, o.rot || 0, o.a0 == null ? 0 : o.a0, o.a1 == null ? Math.PI * 2 : o.a1);
+    this._paint(o); x.restore();
+  }
+  rect(px, py, w, h, o = {}) { const x = this.x; x.save(); x.beginPath(); if (o.r) x.roundRect(px, py, w, h, o.r); else x.rect(px, py, w, h); this._paint(o); x.restore(); }
+  grad(x0, y0, x1, y1, stops) { const g = this.x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  rgrad(cx, cy, r0, r1, stops) { const g = this.x.createRadialGradient(cx, cy, r0, cx, cy, r1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  text(str, px, py, o = {}) {
+    const a = o.a == null ? 1 : o.a; if (a <= 0 || !str) return 0;
+    const x = this.x; x.save();
+    const f = FONTS[o.font || 'sans'] || FONTS.sans, s = o.size || 24;
+    x.font = `${f[0]} ${s}px ${f[1]}`; x.letterSpacing = (o.track || 0) + 'px'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    const w = x.measureText(str).width - (o.track || 0), al = o.align || 'c';
+    const lx = al === 'c' ? px - w / 2 : al === 'r' ? px - w : px;
+    x.globalAlpha *= clamp(a);
+    if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color || '#fff', .78); x.shadowBlur = o.glow; }
+    else if (o.shadow) { x.shadowColor = rgba('#000', o.shadow); x.shadowBlur = o.shadowBlur || 14; x.shadowOffsetY = o.shadowY || 3; }
+    x.fillStyle = o.grad ? this.grad(0, py - s * .52, 0, py + s * .52, o.grad) : rgba(o.color || '#fff', 1);
+    x.fillText(str, lx, py); x.restore();
+    return w;
+  }
+}
+
+function drawSeriesProgress(fr, cx, cy, count, activeIdx, barW = 40, gap = 10) {
+  const total = count * barW + (count - 1) * gap;
+  const x0 = cx - total / 2;
+  for (let i = 0; i < count; i++) {
+    const px = x0 + i * (barW + gap);
+    const active = i === activeIdx;
+    fr.rect(px, cy, barW, 10, {
+      r: 3,
+      fill: active ? COL.goldHi : '#1D293B',
+      color: active ? COL.gold : '#32455E',
+      w: 1.2,
+      glow: active ? 12 : 0,
+      glowColor: COL.gold,
+    });
+  }
+}
+
+function drawBgCover(fr, W, H, cx, cy) {
+  fr.rect(0, 0, W, H, { fill: COL.bg });
+  fr.rect(0, 0, W, H, {
+    fill: fr.rgrad(cx, cy, 30, Math.max(W, H) * 0.65, [
+      [0, COL.bgGlow, 0.88],
+      [0.55, '#060E1E', 0.45],
+      [1, COL.bg, 0],
+    ]),
+  });
+  const r = rng(164177);
+  for (let i = 0; i < 180; i++) {
+    fr.circle(r() * W, r() * H, 0.6 + r() * 1.5, { fill: i % 4 === 0 ? COL.goldHi : '#DCEEFF', a: 0.12 + r() * 0.48 });
+  }
+  fr.circle(cx, cy, 300, { color: COL.silver, w: 0.9, a: 0.08 });
+  fr.circle(cx, cy, 480, { color: COL.silver, w: 0.9, a: 0.05, dash: [5, 8] });
+}
+
+function drawBrandAndTitles(fr, cx, topY, scale = 1, isTall = false) {
+  // 系列顶部标签 + 对称鎏金细线与微光金点（无集数、无限连载）
+  fr.text('夜航船 · 数学反常识', cx, topY, { font: 'sansm', size: 25 * scale, track: 3 * scale, color: COL.gold });
+  const lineHalf = 132 * scale;
+  fr.line(cx - lineHalf, topY + 34 * scale, cx + lineHalf, topY + 34 * scale, { w: 1.4, color: COL.gold, a: 0.62 });
+  fr.spark(cx, topY + 34 * scale, 4.2 * scale, COL.goldHi, 0.95);
+
+  // 主标题：加百列号角
+  const titleY = topY + (isTall ? 124 : 112) * scale;
+  fr.text('加百列号角', cx, titleY, {
+    font: 'serifh',
+    size: (isTall ? 128 : 108) * scale,
+    track: 8 * scale,
+    grad: [[0, '#FFF8E2'], [0.55, '#F2C35B'], [1, '#A66F17']],
+    glow: 18,
+    glowColor: COL.gold,
+  });
+
+  // 高点击率副标题：1 桶装满 · 无穷桶刷不完
+  const hookY = titleY + (isTall ? 118 : 96) * scale;
+  fr.text('1 桶油漆刚好装满', cx, hookY, { font: 'sans', size: (isTall ? 46 : 40) * scale, color: COL.text, shadow: 0.8 });
+  fr.text('无穷大桶永远刷不完！', cx, hookY + (isTall ? 60 : 52) * scale, {
+    font: 'sans',
+    size: (isTall ? 50 : 42) * scale,
+    color: COL.red,
+    glow: 14,
+    glowColor: COL.red,
+  });
+}
+
+function renderTallCover(fr, W, H) {
+  // 3:4 竖版封面 (1080x1440) — 抖音个人主页核心网格
+  drawBgCover(fr, W, H, W * 0.5, H * 0.62);
+  drawBrandAndTitles(fr, W * 0.5, 118, 1.0, true);
+
+  // 下半区居中展示高精加百列号角主视觉（缩放 0.62 适配 1080 宽，留左右安全边距）
+  fr.g({ at: [W * 0.5 - 16, 920], s: 0.62 }, () => {
+    fr.g({ at: [-960, -445] }, () => {
+      const res = drawHornSystem(fr, 2.8, {
+        fillLevel: 1.0,
+        pourA: 1.0,
+        bucketA: 1.0,
+        bucketTilt: 1.0,
+        scanK: 0.62,
+        scanA: 1.0,
+        showRuler: false,
+      });
+      drawCalloutCard(fr, res.scanCx + 20, res.axisY - res.scanRy, 1020, 128, 460, 96, '外表面积  S = ∞', '发散积分 · 永远刷不完', COL.red, 1);
+      drawCalloutCard(fr, 895, res.axisY + 95, 830, 680, 440, 92, '内部体积  V = π', '1 桶油漆刚好装满', COL.gold, 1);
+    });
+  });
+
+  // 底部极简说明徽章
+  fr.rect(W / 2 - 260, H - 122, 520, 48, { r: 24, fill: '#081120', color: COL.silver, w: 1.3, a: 0.9 });
+  fr.text('细思极恐的数学反常识 · 1641 托里拆利', W / 2, H - 98, { font: 'sansm', size: 19, color: COL.silverLt });
+}
+
+function renderWideCover(fr, W, H, is4x3) {
+  // 4:3 (1440x1080) 或 16:9 (1920x1080) 横版封面
+  const hornScale = is4x3 ? 0.49 : 0.66;
+  const hornCenterX = is4x3 ? 465 : 620;
+  const titleCenterX = is4x3 ? 1156 : 1536;
+  const titleScale = is4x3 ? 0.76 : 0.90;
+
+  drawBgCover(fr, W, H, hornCenterX, H * 0.52);
+
+  // 左侧主视觉区：精致黑金卡片框住加百列号角（零溢出）
+  const cardW = is4x3 ? 830 : 1140;
+  const cardH = 880;
+  const cardX = 50, cardY = 100;
+  fr.rect(cardX, cardY, cardW, cardH, { r: 16, fill: '#050A15', a: 0.76, color: '#1F3352', w: 1.8 });
+  fr.text("TORRICELLI · 1641 · GABRIEL'S HORN", cardX + 34, cardY + 38, { font: 'mono', size: 14, track: 2.5, color: COL.sub, align: 'l' });
+
+  fr.g({ at: [cardX + cardW * 0.5 - 14, cardY + cardH * 0.52], s: hornScale }, () => {
+    fr.g({ at: [-960, -445] }, () => {
+      const res = drawHornSystem(fr, 2.8, {
+        fillLevel: 1.0,
+        pourA: 1.0,
+        bucketA: 1.0,
+        bucketTilt: 1.0,
+        scanK: 0.62,
+        scanA: 1.0,
+        showRuler: true,
+      });
+      drawCalloutCard(fr, res.scanCx + 20, res.axisY - res.scanRy, 1020, 128, 460, 96, '外表面积  S = ∞', '发散积分 · 永远刷不完', COL.red, 1);
+      drawCalloutCard(fr, 895, res.axisY + 95, 830, 700, 440, 92, '内部体积  V = π', '1 桶油漆刚好装满', COL.gold, 1);
+    });
+  });
+
+  // 右侧标题栏
+  drawBrandAndTitles(fr, titleCenterX, 240, titleScale, false);
+  fr.line(titleCenterX - 180 * titleScale, 628, titleCenterX + 180 * titleScale, 628, { w: 1.2, color: COL.gold, a: 0.4 });
+  fr.rect(titleCenterX - 200 * titleScale, 678, 400 * titleScale, 52, { r: 26, fill: '#081120', color: COL.silver, w: 1.4 });
+  fr.text('细思极恐的数学反常识', titleCenterX, 704, { font: 'sansm', size: 20 * titleScale, color: COL.silverLt });
+  fr.text("GABRIEL'S HORN · 1641", titleCenterX, 790, { font: 'mono', size: 15 * titleScale, track: 3, color: COL.mute });
+}
+
+async function main() {
+  await document.fonts.ready;
+  const mode = new URLSearchParams(location.search).get('mode') || 'wide';
+  const W = mode === 'tall' ? 1080 : mode === '4x3' ? 1440 : 1920;
+  const H = mode === 'tall' ? 1440 : 1080;
+
+  const cv = document.getElementById('c');
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const fr = new MiniFr(ctx, W, H);
+
+  if (mode === 'tall') renderTallCover(fr, W, H);
+  else renderWideCover(fr, W, H, mode === '4x3');
+
+  window.COVER_READY = true;
+}
+
+main().catch((e) => {
+  console.error(e);
+  window.COVER_ERROR = String(e);
+});
+})();
+</script>
+</body>
+</html>
