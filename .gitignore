@@ -1,4 +1,13 @@
-# macOS / Python 缓存
+# macOS / Python / Node 缓存
 .DS_Store
 __pycache__/
 *.pyc
+node_modules/
+.venv/
+
+# 视频成片与单集音频渲染缓存（体积大，抖音成品为准，不上传 GitHub）
+*.mp4
+*.mov
+*.mkv
+ep*/audio/*.wav
+series*/**/audio/*.wav
