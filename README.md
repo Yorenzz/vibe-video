@@ -34,6 +34,7 @@ vibe-video/
 ├── ep01-survivorship-bias/           # 系列一 第 1 集《幸存者偏差》（源码 + 150s 分镜 + 三版封面）
 ├── ep02-sunk-cost-v2/                # 系列一 第 2 集《沉没成本陷阱·巴林银行版》（源码 + 114s 分镜 + 三版封面）
 ├── ep02-sunk-cost/                   # 系列一 第 2 集早期初稿存档（Dollar Auction 版）
+├── ep03-anchoring-effect/            # 系列一 第 3 集《锚定效应》（源码 + 95.8s 分镜 + 三版封面 + 纯净《We Never》卡拍）
 └── series02-math-paradox/            # 系列二《数学反常识》（无限连载、不设集数）
     ├── style-board/                  # 风格定调对比板（A 暗夜观测仪 vs B 普鲁士蓝图）
     └── ep01-gabriels-horn/           # 《加百列号角》（源码 + 78.8s 分镜 + 三版封面 + review 预览）
@@ -44,13 +45,13 @@ vibe-video/
 
 ## 系列一：《七大认知陷阱》
 
-> 7 集完结向，暖胡桃羊皮纸典藏档案风（`#1C130E` / `#EAE1CE` / 鎏金），每集 105–130s，含定制 D 调配乐与 `X / 7` 系列进度条。
+> 7 集完结向，暖胡桃羊皮纸典藏档案风（`#1C130E` / `#EAE1CE` / 鎏金），保留 `X / 7` 系列进度条；自第 3 集起升级为 95s 左右紧凑高密度节奏 + 纯净《We Never》卡点（零合成音效）。
 
 | 集数 | 主题 | 状态 | 时长 | 核心案例 | 分镜与封面 |
 |---|---|---|---|---|---|
 | 01 | 幸存者偏差 | 已完成（本地/抖音成片） | 150s | 沃德二战弹孔轰炸机 + 高楼猫坠落统计 + 时代封面陷阱 | [storyboard](ep01-survivorship-bias/storyboard.md) · [3:4封面](ep01-survivorship-bias/renders/cover_3x4.png) |
 | 02 | 沉没成本陷阱 | 已完成（本地/抖音成片） | 114s | 1995 巴林银行 1 英镑易主（88888 账户）+ 2018 *Science* 小鼠实验 + 抽卡/补仓 | [storyboard](ep02-sunk-cost-v2/storyboard.md) · [3:4封面](ep02-sunk-cost-v2/renders/cover_3x4.png) |
-| 03 | 锚定效应 | 待制作 | — | 规划中（详见 `HANDOFF_PROMPT.md`） | — |
+| 03 | 锚定效应 | 已完成（本地/抖音成片） | 95.8s | 1978 纽约第五大道黑珍珠案 + 2006 德国 52 名法律专家掷灌铅骰子（5.28 vs 7.81 月）+ 1974 *Science* 转盘 + 2010 乔布斯 `$999→$499` + 1998 超市限购 12 罐 | [storyboard](ep03-anchoring-effect/storyboard.md) · [3:4封面](ep03-anchoring-effect/renders/cover_3x4.png) · [4:3封面](ep03-anchoring-effect/renders/cover_4x3.png) · [预览总表](ep03-anchoring-effect/review/sheet.jpg) |
 | 04 | 巴纳姆效应 | 待制作 | — | 规划中 | — |
 | 05 | 证实偏差 | 待制作 | — | 规划中 | — |
 | 06 | 达克效应 | 待制作 | — | 规划中 | — |

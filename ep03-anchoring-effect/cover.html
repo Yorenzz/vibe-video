@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><title>锚定效应 · 抖音三版封面</title>
+<style>
+@font-face{font-family:"VK Serif";src:url("engine/fonts/NotoSerifSC-VF.ttf");font-weight:200 900}
+@font-face{font-family:"VK Sans"; src:url("engine/fonts/NotoSansSC-VF.ttf"); font-weight:100 900}
+@font-face{font-family:"VK Latin";src:url("engine/fonts/CormorantGaramond.ttf");font-weight:300 700;font-style:normal;font-feature-settings:"lnum" 1}
+@font-face{font-family:"VK Mono"; src:url("engine/fonts/JetBrainsMono.ttf");font-weight:100 800}
+html,body{margin:0;background:#000;overflow:hidden}
+canvas{display:block}
+</style></head>
+<body><canvas id="cover"></canvas>
+<script src="engine/vk.js"></script>
+<script src="engine/vk-kit.js"></script>
+<script src="shared_visuals.js"></script>
+<script>
+(function () {
+'use strict';
+const { clamp, rng, rgba } = VK;
+const CH = window.CH, COL = CH.COL;
+
+const FONTS = {
+  serif: ['700', '"VK Serif"'], serifm: ['500', '"VK Serif"'], serifh: ['900', '"VK Serif"'],
+  sans: ['700', '"VK Sans"'], sansm: ['500', '"VK Sans"'], sansr: ['400', '"VK Sans"'], sansh: ['900', '"VK Sans"'],
+  latin: ['400', '"VK Latin","VK Serif"'], latinl: ['300', '"VK Latin","VK Serif"'], latinm: ['600', '"VK Latin","VK Serif"'],
+  mono: ['400', '"VK Mono","VK Sans"'],
+};
+
+class MiniFrame {
+  constructor(ctx, w, h) { this.x = ctx; this.w = w; this.h = h; }
+  g(o, fn) {
+    const x = this.x; x.save();
+    if (o.a != null) x.globalAlpha *= clamp(o.a);
+    if (o.at) x.translate(o.at[0], o.at[1]);
+    if (o.rot) x.rotate(o.rot);
+    if (o.s != null) { const s = Array.isArray(o.s) ? o.s : [o.s, o.s]; x.scale(s[0], s[1]); }
+    fn(); x.restore();
+  }
+  glow(px, py, r, color = '#fff', a = 1) {
+    if (a <= 0 || r <= 0) return; const x = this.x; x.save(); x.globalCompositeOperation = 'lighter';
+    const gr = x.createRadialGradient(px, py, 0, px, py, r);
+    gr.addColorStop(0, rgba(color, a)); gr.addColorStop(.3, rgba(color, a * .45)); gr.addColorStop(1, rgba(color, 0));
+    x.fillStyle = gr; x.fillRect(px - r, py - r, r * 2, r * 2); x.restore();
+  }
+  _paint(o) {
+    const x = this.x;
+    if (o.fill) {
+      x.save();
+      x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill;
+      if (o.glow && !o.color) { x.shadowColor = rgba(o.glowColor || o.fill, .85); x.shadowBlur = o.glow; }
+      x.fill(); x.restore();
+    }
+    if (o.color) {
+      x.save();
+      x.lineWidth = o.w == null ? 2 : o.w; x.strokeStyle = rgba(o.color, o.a == null ? 1 : o.a);
+      x.lineCap = 'round'; x.lineJoin = 'round'; x.setLineDash(o.dash || []);
+      if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color, .85); x.shadowBlur = o.glow; }
+      x.stroke(); x.restore();
+    }
+  }
+  line(x1, y1, x2, y2, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(x1, y1); x.lineTo(x2, y2); this._paint(o); x.restore(); }
+  poly(pts, o = {}) { const x = this.x; x.save(); x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) x.lineTo(pts[i][0], pts[i][1]); this._paint(o); x.restore(); }
+  path(d, o = {}) {
+    const x = this.x, p = new Path2D(d);
+    if (o.fill) { x.save(); x.fillStyle = typeof o.fill === 'string' ? rgba(o.fill, o.a == null ? 1 : o.a) : o.fill; x.fill(p); x.restore(); }
+    if (o.color) { x.save(); x.lineWidth = o.w == null ? 2 : o.w; x.strokeStyle = rgba(o.color, o.a == null ? 1 : o.a); x.lineJoin = 'round'; x.lineCap = 'round'; x.setLineDash(o.dash || []); x.stroke(p); x.restore(); }
+  }
+  circle(cx, cy, r, o = {}) { this.ellipse(cx, cy, r, r, o); }
+  ellipse(cx, cy, rx, ry, o = {}) { const x = this.x; x.save(); x.beginPath(); x.ellipse(cx, cy, rx, ry, o.rot || 0, 0, Math.PI * 2); this._paint(o); x.restore(); }
+  rect(px, py, w, h, o = {}) { const x = this.x; x.save(); x.beginPath(); if (o.r) x.roundRect(px, py, w, h, o.r); else x.rect(px, py, w, h); this._paint(o); x.restore(); }
+  grad(x0, y0, x1, y1, stops) { const g = this.x.createLinearGradient(x0, y0, x1, y1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  rgrad(cx, cy, r0, r1, stops) { const g = this.x.createRadialGradient(cx, cy, r0, cx, cy, r1); stops.forEach(([k, c, a]) => g.addColorStop(k, rgba(c, a == null ? 1 : a))); return g; }
+  text(str, px, py, o = {}) {
+    const a = o.a == null ? 1 : o.a; if (a <= 0 || !str) return;
+    const x = this.x; x.save();
+    const f = FONTS[o.font || 'sans'] || FONTS.sans, s = o.size || 48;
+    x.font = `${f[0]} ${s}px ${f[1]}`; x.letterSpacing = (o.track || 0) + 'px'; x.textBaseline = 'middle'; x.textAlign = 'left';
+    const w = x.measureText(str).width - (o.track || 0), al = o.align || 'c';
+    const lx = al === 'c' ? px - w / 2 : al === 'r' ? px - w : px;
+    x.globalAlpha *= clamp(a);
+    if (o.glow) { x.shadowColor = rgba(o.glowColor || o.color || '#fff', .78); x.shadowBlur = o.glow; }
+    else if (o.shadow) { x.shadowColor = rgba('#000', o.shadow); x.shadowBlur = o.shadowBlur || 16; x.shadowOffsetY = o.shadowY || 4; }
+    x.fillStyle = o.grad ? this.grad(0, py - s * .52, 0, py + s * .52, o.grad) : rgba(o.color || '#fff', 1);
+    x.fillText(str, lx, py); x.restore();
+  }
+}
+
+function drawPaper(fr, bx, by, bw, bh) {
+  CH.parchmentCard(fr, bx, by, bw, bh, { gridStep: 56 });
+}
+
+function drawGrain(ctx, w, h) {
+  const r = rng(19780307);
+  const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+  const gx = c.getContext('2d'), im = gx.createImageData(320, 180);
+  for (let i = 0; i < im.data.length; i += 4) {
+    const v = 128 + (r() - .5) * 90;
+    im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255;
+  }
+  gx.putImageData(im, 0, 0);
+  ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = .05;
+  ctx.drawImage(c, 0, 0, w, h); ctx.restore();
+}
+
+function drawSeriesHeader(fr, cx, topY, scale = 1, epNo = 3, total = 7) {
+  fr.g({ at: [cx, topY], s: scale }, () => {
+    fr.line(-220, 0, -148, 0, { w: 2, color: '#9E7D44', a: .85 });
+    fr.line(148, 0, 220, 0, { w: 2, color: '#9E7D44', a: .85 });
+    fr.text('七大认知陷阱', 0, 0, { font: 'sansh', size: 32, color: COL.gold, track: 4, glow: 14, glowColor: '#A8742B' });
+
+    const boxW = 34, gap = 7, barW = total * boxW + (total - 1) * gap;
+    const startX = -barW / 2 - 48;
+    for (let i = 0; i < total; i++) {
+      const bx = startX + i * (boxW + gap), on = i < epNo;
+      fr.rect(bx, 42, boxW, 13, {
+        r: 4,
+        fill: on ? COL.gold : '#241C15',
+        color: on ? '#FFF0C4' : '#5E4B32',
+        w: on ? 1.8 : 1.4,
+        glow: on ? 12 : 0, glowColor: COL.gold,
+      });
+    }
+    fr.text(`第 ${epNo} / ${total} 集`, startX + barW + 22, 48.5, { font: 'sans', size: 20, color: '#EBD39D', align: 'l', track: 1.5 });
+  });
+}
+
+/** 封面主视觉（中心坐标 cx, cy）：丝绒展框 + 黑珍珠 + 左右巨钻/祖母绿 + 顶部对比牌 + 底角青铜锚与骰子 */
+function drawAnchoringHeroClean(fr, cx, cy, sc = 1) {
+  fr.g({ at: [cx, cy], s: sc }, () => {
+    fr.rect(-340, -326, 250, 86, { r: 8, fill: '#242933', color: '#586272', w: 2 });
+    fr.text('滞销“次品”', -215, -298, { font: 'sans', size: 19, color: '#AEB8C4' });
+    fr.text('一颗卖不掉 · $0', -215, -264, { font: 'sansh', size: 24, color: '#E2E8F0' });
+
+    fr.text('⇢', 0, -282, { font: 'sansh', size: 34, color: COL.red });
+
+    fr.rect(90, -326, 250, 86, { r: 8, fill: '#331110', color: COL.redBright, w: 2.5 });
+    fr.text('只靠换个邻居', 215, -298, { font: 'sans', size: 19, color: '#FFB8AC' });
+    fr.text('瞬间卖上天价！', 215, -264, { font: 'sansh', size: 24, color: '#FFF2EE' });
+
+    CH.velvetShowcase(fr, 0, -16, 710, 385, { spotA: 1.0, badge: 'FIFTH AVE · 1978' });
+    fr.line(-200, -45, -75, -20, { color: COL.goldHi, w: 2, dash: [6, 6], a: 0.78 });
+    fr.line(200, -45, 75, -20, { color: COL.goldHi, w: 2, dash: [6, 6], a: 0.78 });
+
+    CH.diamondGem(fr, -225, -48, 44, 0.8);
+    CH.emeraldGem(fr, 225, -48, 42, 0.8);
+    CH.blackPearlStrand(fr, 0, -18, 0.94, { t: 1.2, lustre: 1.0 });
+
+    // 底部点睛：青铜船锚 + 德国法庭灌铅骰子（1+2 vs 4+5）
+    CH.bronzeAnchor(fr, -278, 258, 0.42, { rot: -0.08 });
+    fr.rect(-188, 208, 540, 100, { r: 10, fill: '#221811', color: COL.goldDark, w: 2 });
+    CH.ivoryDie(fr, -126, 258, 52, 3, { rot: -0.08 });
+    fr.text('vs', -76, 258, { font: 'mono', size: 18, color: COL.gold });
+    CH.ivoryDie(fr, -24, 258, 52, 4, { rot: 0.06, pipColor: COL.red });
+    CH.ivoryDie(fr, 34, 258, 52, 5, { rot: -0.05, pipColor: COL.red });
+    fr.text('德国法官掷骰实验', 208, 240, { font: 'sans', size: 20, color: '#EAD8B8' });
+    fr.text('同一案卷竟多判 2.5 个月', 208, 274, { font: 'sansh', size: 20, color: COL.redBright });
+  });
+}
+
+/* ---------- 16:9 横版封面（1920×1080） ---------- */
+function renderWide(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  fr.rect(0, 0, W, H, { fill: '#1C130E' });
+  for (let i = 0; i < 14; i++) fr.rect(0, i * 82, W, 3, { fill: '#120C08', a: .42 });
+
+  drawPaper(fr, 58, 58, 1085, 964);
+  fr.text('ANCHORING EFFECT · FIFTH AVE 1978 & PSPB 2006', 102, 104, { font: 'mono', size: 16, color: '#6E624D', align: 'l', track: 2 });
+  drawAnchoringHeroClean(fr, 602, 558, 1.12);
+
+  fr.rect(1170, 0, 750, H, { fill: fr.grad(1170, 0, W, 0, [[0, '#1B130F', 0], [.18, '#17110E', .95], [1, '#120D0B', 1]]) });
+  const cx = 1542;
+  fr.glow(cx, 420, 460, '#B88234', .18);
+  drawSeriesHeader(fr, cx, 148, 1.12, 3, 7);
+
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('锚定效应', cx, 345, { font: 'serifh', size: 124, track: 6, grad: gold, glow: 28, glowColor: '#A8742B' });
+  fr.line(cx - 260, 464, cx + 260, 464, { w: 2, color: '#6E5A3C', a: .8 });
+
+  fr.text('黑珍珠靠邻居卖天价', cx, 554, { font: 'sansh', size: 52, color: '#F5EDE0', track: 2, shadow: .6 });
+  fr.text('法官掷骰竟多判2.5月！', cx, 638, { font: 'sansh', size: 44, color: COL.redBright, track: 1.5, shadow: .6, glow: 14, glowColor: '#8F2114' });
+
+  fr.rect(cx - 255, 765, 510, 68, { r: 10, fill: '#231C17', color: '#4A3B2B', w: 1.5 });
+  fr.text('大脑总被第一眼看到的数字锁死', cx, 799, { font: 'sansm', size: 24, color: '#D4C5AC', track: 1.5 });
+  fr.text('ANCHORING EFFECT · SCIENCE 1974', cx, 935, { font: 'mono', size: 17, color: '#7D7162', track: 3 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H);
+}
+
+/* ---------- 4:3 横版封面（1440×1080） ---------- */
+function render4x3(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  fr.rect(0, 0, W, H, { fill: '#1C130E' });
+  for (let i = 0; i < 14; i++) fr.rect(0, i * 82, W, 3, { fill: '#120C08', a: .42 });
+
+  drawPaper(fr, 42, 42, 794, 996);
+  fr.text('ANCHORING · FIFTH AVE 1978', 82, 86, { font: 'mono', size: 16, color: '#6E624D', align: 'l', track: 2 });
+  drawAnchoringHeroClean(fr, 439, 558, 0.90);
+
+  fr.rect(856, 0, W - 856, H, { fill: fr.grad(856, 0, W, 0, [[0, '#1B130F', 0], [.18, '#17110E', .96], [1, '#120D0B', 1]]) });
+  const cx = 1148;
+  fr.glow(cx, 400, 380, '#B88234', .18);
+  drawSeriesHeader(fr, cx, 148, 0.96, 3, 7);
+
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('锚定效应', cx, 336, { font: 'serifh', size: 96, track: 5, grad: gold, glow: 26, glowColor: '#A8742B' });
+  fr.line(cx - 215, 450, cx + 215, 450, { w: 2, color: '#6E5A3C', a: .8 });
+
+  fr.text('黑珍珠靠邻居卖天价', cx, 538, { font: 'sansh', size: 44, color: '#F5EDE0', track: 1.5, shadow: .6 });
+  fr.text('法官掷骰多判2.5月！', cx, 618, { font: 'sansh', size: 40, color: COL.redBright, track: 1, shadow: .6, glow: 14, glowColor: '#8F2114' });
+
+  fr.rect(cx - 225, 750, 450, 64, { r: 10, fill: '#231C17', color: '#4A3B2B', w: 1.5 });
+  fr.text('大脑总被第一眼数字死死锁住', cx, 782, { font: 'sansm', size: 23, color: '#D4C5AC', track: 1.2 });
+  fr.text('ANCHORING · SCIENCE 1974', cx, 928, { font: 'mono', size: 17, color: '#7D7162', track: 2.5 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .45, W / 2, H / 2, W * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.42)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H);
+}
+
+/* ---------- 3:4 竖版封面（1080×1440） ---------- */
+function renderTall(ctx, W, H) {
+  const fr = new MiniFrame(ctx, W, H);
+  fr.rect(0, 0, W, H, { fill: '#16100D' });
+  for (let i = 0; i < 18; i++) fr.rect(0, i * 82, W, 3, { fill: '#0E0907', a: .45 });
+
+  drawPaper(fr, 64, 525, W - 128, 845);
+  fr.text('ANCHORING EFFECT · FIFTH AVE 1978', 108, 566, { font: 'mono', size: 16, color: '#6E624D', align: 'l', track: 2 });
+  drawAnchoringHeroClean(fr, W / 2, 955, 1.02);
+  fr.text('先看清身边的参照物，再算真正的价值', W / 2, 1326, { font: 'sansm', size: 22, color: '#5E523F', track: 1.5 });
+
+  fr.rect(0, 0, W, 540, { fill: fr.grad(0, 0, 0, 540, [[0, '#120D0B', 1], [.82, '#1A120E', .96], [1, '#1A120E', 0]]) });
+  fr.glow(W / 2, 230, 440, '#B88234', .22);
+  drawSeriesHeader(fr, W / 2, 66, 1.06, 3, 7);
+
+  const gold = [[0, '#FFF1CC'], [.38, '#E7C477'], [.72, '#C39445'], [1, '#8C6223']];
+  fr.text('锚定效应', W / 2, 246, { font: 'serifh', size: 136, track: 10, grad: gold, glow: 30, glowColor: '#A8742B' });
+  fr.text('黑珍珠靠邻居卖天价，法官掷骰多判2.5月！', W / 2, 382, { font: 'sansh', size: 37, color: '#F5EDE0', track: 1, shadow: .6 });
+  fr.text('人类大脑最防不住的第一眼数字陷阱', W / 2, 448, { font: 'sansm', size: 26, color: COL.redBright, track: 1.5, shadow: .5 });
+
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * .42, W / 2, H / 2, H * .75);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.38)');
+  fr.rect(0, 0, W, H, { fill: v });
+  drawGrain(ctx, W, H);
+}
+
+const mode = new URLSearchParams(location.search).get('mode') || 'wide';
+const W = mode === 'tall' ? 1080 : (mode === '4x3' ? 1440 : 1920), H = mode === 'tall' ? 1440 : 1080;
+const cv = document.getElementById('cover');
+cv.width = W; cv.height = H;
+const ctx = cv.getContext('2d');
+
+document.fonts.ready.then(() => Promise.all([
+  document.fonts.load('900 120px "VK Serif"', '锚定效应'),
+  document.fonts.load('700 48px "VK Sans"', '七大认知陷阱黑珍珠靠邻居卖天价法官掷骰多判月'),
+  document.fonts.load('600 44px "VK Latin"', '1978'),
+  document.fonts.load('400 17px "VK Mono"', 'ANCHORING'),
+])).then(() => {
+  if (mode === 'tall') renderTall(ctx, W, H);
+  else if (mode === '4x3') render4x3(ctx, W, H);
+  else renderWide(ctx, W, H);
+  window.COVER_READY = true;
+});
+})();
+</script>
+</body></html>
