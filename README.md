@@ -1,10 +1,43 @@
 # 夜航船 · 抖音视觉知识短片工坊
 
-> **专攻抖音流量的无旁白、代码逐帧渲染视觉知识短片工作室**（主线 `16:9` / `1920×1080` / `30fps`，兼备工作区 `9:16` 竖屏与多风格 Skill 生态），核心引擎基于全局安装的 [`HeyChengC/vibe-knowledge-film`](https://github.com/HeyChengC/vibe-knowledge-film)。
+> **专攻抖音流量的无旁白、代码逐帧渲染视觉知识短片工作室**（主线 `16:9` / `1920×1080` / `30fps`，兼备工作区 `9:16` 竖屏与多风格 Skill 生态），核心引擎基于 [`HeyChengC/vibe-knowledge-film`](https://github.com/HeyChengC/vibe-knowledge-film)。
 
 > **视频成片不入库说明**：自本次仓库整理起，所有渲染产出的 `.mp4` / `.mov` / `.mkv` 视频文件及单集大型音频缓存 `.wav` 均由 [`.gitignore`](.gitignore) 自动忽略、**不再上传 GitHub**（本地磁盘保留完整成片，线上最终版以抖音已发布成片为准）。GitHub 仅同步源码、分镜脚本文档、多规格抖音封面（`3:4` / `4:3` / `16:9`）、预览缩略图总表（`review/sheet.jpg`）及工作区技能库。
 
 ---
+
+## Windows x64 快速开始
+
+先安装 Python（已测试 3.10）、Git、Node.js（含 npm）和 Google Chrome。在仓库根目录打开 PowerShell，首次运行 `python setup_windows.py`。脚本优先使用 uv，找不到时使用 pip。引擎、字体、Python 依赖和视频工具都装在被 Git 忽略的 `.venv` 内。
+
+```powershell
+# 检查同一帧在不同播放顺序下是否一致，预期输出 deterministic
+.\render.cmd ep03-anchoring-effect --det
+# 导出两秒无声样片到单集 renders/preview.mp4
+.\render.cmd ep03-anchoring-effect --clip 2 4 preview
+# 浏览器预览
+.\render.cmd ep03-anchoring-effect --serve
+```
+
+`render.cmd` 自动设置本次运行的 PATH 并关闭 Chrome 的 Canvas 硬件加速。只传单集目录会导出无声全片 `renders/raw.mp4`。使用 `--sheet 8` 会覆盖该集的 `review/sheet.jpg`。执行 `.venv\Scripts\python.exe ep03-anchoring-effect\make_cover.py` 会重新生成并覆盖三版封面。
+
+## 换电脑复现带音乐的成片
+
+建议用 Windows x64 和 Python 3.10。首次安装需联网下载指定版本的引擎、字体和工具。以《布雷斯悖论》为例，在 PowerShell 中运行以下命令。
+
+```powershell
+git clone https://github.com/Yorenzz/vibe-video.git
+Set-Location vibe-video
+python setup_windows.py
+$project = 'series02-math-paradox/ep03-braess'
+.\render.cmd $project --det
+.\.venv\Scripts\python.exe -X utf8 "$project/render_final.py"
+.\.venv\Scripts\ffprobe.exe -v error -show_entries stream=codec_name,duration,nb_frames "$project/renders/final.mp4"
+```
+
+预期为 H.264 视频和 AAC 音频，57.5 秒、1725 帧。其他含 `render_final.py` 的项目只需替换 `$project`，例如 `ep04-barnum-effect-v3`、`ep05-confirmation-bias-v3`、`series02-math-paradox/ep02-banach-tarski-v4`。首次完整渲染无需其他版本的成片。分镜中指向本地视频的链接在渲染后可用。
+
+上述项目的混音脚本读取仓库中的 `.agents/skills/vibe-knowledge/assets/music/vibe-bgm.m4a`。新增备用音乐 `SVID_20261220_213921_1.mp3` 在仓库根目录，保留原名，现有脚本没有替换配乐。不同 Chrome 版本和硬件可能造成细微画面差异。
 
 ## 快速接力（换电脑必看）
 
@@ -35,25 +68,36 @@ vibe-video/
 ├── ep02-sunk-cost-v2/                # 系列一 第 2 集《沉没成本陷阱·巴林银行版》（源码 + 114s 分镜 + 三版封面）
 ├── ep02-sunk-cost/                   # 系列一 第 2 集早期初稿存档（Dollar Auction 版）
 ├── ep03-anchoring-effect/            # 系列一 第 3 集《锚定效应》（源码 + 95.8s 分镜 + 三版封面 + 纯净《We Never》卡拍）
+├── ep04-barnum-effect/               # 第 4 集《巴纳姆效应》95.8 秒初版
+├── ep04-barnum-effect-v2/            # 第 4 集《巴纳姆效应》63.87 秒第二版
+├── ep04-barnum-effect-v3/            # 第 4 集《巴纳姆效应》76.63 秒第三版，误发报告与选牌
+├── ep05-confirmation-bias/           # 第 5 集《证实偏差》76.63 秒初版
+├── ep05-confirmation-bias-v2/        # 第 5 集《证实偏差》68.13 秒第二版，验数机、疑邻盗斧与耳机评论
+├── ep05-confirmation-bias-v3/        # 第 5 集《证实偏差》76.63 秒第三版，哥伦比亚号、马德里指纹案与耳机评论
 └── series02-math-paradox/            # 系列二《数学反常识》（无限连载、不设集数）
     ├── style-board/                  # 风格定调对比板（A 暗夜观测仪 vs B 普鲁士蓝图）
-    └── ep01-gabriels-horn/           # 《加百列号角》（源码 + 78.8s 分镜 + 三版封面 + review 预览）
-        └── style-explore/            # 3 套画风探索与高精度 3D 物理材质校准原型
+    ├── ep01-gabriels-horn/           # 《加百列号角》（源码 + 78.8s 分镜 + 三版封面 + review 预览）
+    │   └── style-explore/            # 3 套画风探索与高精度 3D 物理材质校准原型
+    ├── ep02-banach-tarski/           # 《巴拿赫–塔斯基悖论》78.8 秒初版，金球与旋转路线树
+    ├── ep02-banach-tarski-v2/        # 《巴拿赫–塔斯基悖论》42.6 秒第二版，黄金称重与点的分组
+    ├── ep02-banach-tarski-v3/        # 《巴拿赫–塔斯基悖论》55.37 秒第三版，蓝色球体和无限队伍
+    ├── ep02-banach-tarski-v4/        # 《巴拿赫–塔斯基悖论》61.73 秒第四版，光点汇成双球收尾
+    └── ep03-braess/                  # 《布雷斯悖论》57.5 秒试片，城市路网和导航选路
 ```
 
 ---
 
 ## 系列一：《七大认知陷阱》
 
-> 7 集完结向，暖胡桃羊皮纸典藏档案风（`#1C130E` / `#EAE1CE` / 鎏金），保留 `X / 7` 系列进度条；自第 3 集起升级为 95s 左右紧凑高密度节奏 + 纯净《We Never》卡点（零合成音效）。
+> 全系列 7 集，每集独立成篇。统一使用暖胡桃木、羊皮纸与鎏金色，封面和片尾保留 `0X / 07` 进度条。第 3 至 5 集使用《We Never》配乐，无合成音效。
 
 | 集数 | 主题 | 状态 | 时长 | 核心案例 | 分镜与封面 |
 |---|---|---|---|---|---|
 | 01 | 幸存者偏差 | 已完成（本地/抖音成片） | 150s | 沃德二战弹孔轰炸机 + 高楼猫坠落统计 + 时代封面陷阱 | [storyboard](ep01-survivorship-bias/storyboard.md) · [3:4封面](ep01-survivorship-bias/renders/cover_3x4.png) |
 | 02 | 沉没成本陷阱 | 已完成（本地/抖音成片） | 114s | 1995 巴林银行 1 英镑易主（88888 账户）+ 2018 *Science* 小鼠实验 + 抽卡/补仓 | [storyboard](ep02-sunk-cost-v2/storyboard.md) · [3:4封面](ep02-sunk-cost-v2/renders/cover_3x4.png) |
 | 03 | 锚定效应 | 已完成（本地/抖音成片） | 95.8s | 1978 纽约第五大道黑珍珠案 + 2006 德国 52 名法律专家掷灌铅骰子（5.28 vs 7.81 月）+ 1974 *Science* 转盘 + 2010 乔布斯 `$999→$499` + 1998 超市限购 12 罐 | [storyboard](ep03-anchoring-effect/storyboard.md) · [3:4封面](ep03-anchoring-effect/renders/cover_3x4.png) · [4:3封面](ep03-anchoring-effect/renders/cover_4x3.png) · [预览总表](ep03-anchoring-effect/review/sheet.jpg) |
-| 04 | 巴纳姆效应 | 待制作 | — | 规划中 | — |
-| 05 | 证实偏差 | 待制作 | — | 规划中 | — |
+| 04 | 巴纳姆效应 | 本地成片 | 76.63s | 发错的星座与 MBTI 报告、三次邀约、福勒课堂实验、选牌自测 | [分镜](ep04-barnum-effect-v3/storyboard.md) · [3:4 封面](ep04-barnum-effect-v3/renders/cover_3x4.png) · [预览总表](ep04-barnum-effect-v3/review/sheet.jpg) · [发布文案](ep04-barnum-effect-v3/publish.md) |
+| 05 | 证实偏差 | 本地成片 | 76.63s | 哥伦比亚号、马德里列车爆炸案指纹误认、地铁降噪耳机评价 | [分镜](ep05-confirmation-bias-v3/storyboard.md) · [3:4 封面](ep05-confirmation-bias-v3/renders/cover_3x4.png) · [预览总表](ep05-confirmation-bias-v3/review/sheet.jpg) · [发布文案](ep05-confirmation-bias-v3/publish.md) |
 | 06 | 达克效应 | 待制作 | — | 规划中 | — |
 | 07 | 损失厌恶 | 待制作 | — | 规划中 | — |
 
@@ -66,10 +110,10 @@ vibe-video/
 | 主题 | 状态 | 时长 | 核心案例 | 分镜、封面与预览表 |
 |---|---|---|---|---|
 | 加百列号角 | 已完成（本地/抖音成片） | 78.8s | 1641 托里拆利旋转体 `y = 1/x` 体积 `π` 有限但表面积 `∞` 无限的“油漆桶悖论” | [storyboard](series02-math-paradox/ep01-gabriels-horn/storyboard.md) · [3:4封面](series02-math-paradox/ep01-gabriels-horn/renders/cover_3x4.png) · [4:3封面](series02-math-paradox/ep01-gabriels-horn/renders/cover_4x3.png) · [预览总表](series02-math-paradox/ep01-gabriels-horn/review/sheet.jpg) |
+| 巴拿赫–塔斯基悖论 | 第四版 | 61.73s | 从球面拿走一个点，沿着没有尽头的队伍寻找空位，再回到两个等大的球 | [第四版分镜](series02-math-paradox/ep02-banach-tarski-v4/storyboard.md) · [封面与发布文案](series02-math-paradox/ep02-banach-tarski-v4/publish.md) · [预览总表](series02-math-paradox/ep02-banach-tarski-v4/review/sheet.jpg) · [片尾](series02-math-paradox/ep02-banach-tarski-v4/review/ending.jpg) · [第三版](series02-math-paradox/ep02-banach-tarski-v3/storyboard.md) · [第二版](series02-math-paradox/ep02-banach-tarski-v2/storyboard.md) · [初版及数学说明](series02-math-paradox/ep02-banach-tarski/storyboard.md) |
 | 体检“假阳性”陷阱 | 待制作 | — | 无限连载选题池（贝叶斯基准率悖论） | — |
-| 布雷斯悖论 | 待制作 | — | 无限连载选题池（修一条新路反而全城更堵） | — |
+| 布雷斯悖论 | 试片 | 57.5s | 两段窄路被捷径连起来，4000 人的通勤从 65 分钟增至 80 分钟 | [分镜及模型校核](series02-math-paradox/ep03-braess/storyboard.md) · [封面与发布文案](series02-math-paradox/ep03-braess/publish.md) · [预览总表](series02-math-paradox/ep03-braess/review/sheet.jpg) |
 | 帕隆多悖论 | 待制作 | — | 无限连载选题池（两个必输游戏轮流玩反而必赢） | — |
-| 巴拿赫-塔斯基分球悖论 | 待制作 | — | 无限连载选题池（一个球切开重组出两个同样大小的球） | — |
 
 ---
 

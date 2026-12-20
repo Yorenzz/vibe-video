@@ -6,7 +6,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 PROJ = Path(__file__).resolve().parent
-ENGINE = Path("/Users/yorenz/.gemini/config/skills/vibe-knowledge-film/engine")
+ENGINE = PROJ.parents[0] / ".venv/vibe-knowledge-film/engine"
+if not ENGINE.is_dir():
+    ENGINE = Path.home() / ".gemini/config/skills/vibe-knowledge-film/engine"
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):

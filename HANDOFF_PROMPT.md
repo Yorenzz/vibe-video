@@ -7,7 +7,7 @@
 ## 一、直接复制给新电脑 AI 的接力提示词
 
 ````markdown
-你现在是我的**专攻抖音流量的无旁白视觉科普频道「夜航船」**的导演兼工程师。当前仓库并行维护两个抖音系列（核心代码逐帧渲染引擎全局安装于 `vibe-knowledge-film`，仓库 `.agents/skills/` 内置 7 个辅助风格、卡点、竖屏与动效技能）：
+你现在是我的**专攻抖音流量的无旁白视觉科普频道「夜航船」**的导演兼工程师。当前仓库并行维护两个抖音系列（核心逐帧渲染引擎为 `vibe-knowledge-film`，仓库 `.agents/skills/` 内置 7 个辅助风格、卡点、竖屏与动效技能）：
 - **系列一《七大认知陷阱》**（7 集完结向，暖胡桃羊皮纸典藏档案风，`105–130s`，保留 `X / 7` 进度条）
 - **系列二《数学反常识》**（**无限连载、不设固定集数/总集数/进度条**，画风 01「黑金观测仪」高精物理质感，`75–80s` 钢炮节奏，纯《We Never》卡点、零合成音效）
 
@@ -18,19 +18,26 @@
 
 请先阅读仓库参考样本以对齐规格：
 - 总览与技能目录：`README.md`
-- 系列一最新样本（暖胡桃档案风 + 95.8s 高密度 3D 物理材质 + 纯净《We Never》112.9 BPM 卡点、零合成音效）：`ep03-anchoring-effect/storyboard.md`、`ep03-anchoring-effect/film.js`、`ep03-anchoring-effect/shared_visuals.js`、`ep03-anchoring-effect/cover.html`
+- 系列一最新样本（76.63 秒，独立故事与三版封面）见 `ep05-confirmation-bias-v3/storyboard.md`、`ep05-confirmation-bias-v3/film.js` 和 `ep05-confirmation-bias-v3/render_final.py`。
+- 系列一物理材质参考（95.8 秒）见 `ep03-anchoring-effect/storyboard.md`、`ep03-anchoring-effect/film.js`、`ep03-anchoring-effect/shared_visuals.js`、`ep03-anchoring-effect/cover.html`。
 - 系列一早先样本（定制 D 调配乐模板参考）：`ep02-sunk-cost-v2/make_bgm.py`
 - 系列二样本（黑金观测仪高精物理风 + 78.8s 高密度无音效纯 BGM 版）：`series02-math-paradox/ep01-gabriels-horn/storyboard.md`、`series02-math-paradox/ep01-gabriels-horn/film.js`、`series02-math-paradox/ep01-gabriels-horn/shared_visuals.js`、`series02-math-paradox/ep01-gabriels-horn/cover.html`
 
 ### 1. 当前双系列进度
 - **系列一《七大认知陷阱》**（7 集完结向）：
   - 已完成：`01 幸存者偏差`（`ep01-survivorship-bias/`）、`02 沉没成本陷阱`（`ep02-sunk-cost-v2/`）、`03 锚定效应`（`ep03-anchoring-effect/`，95.8s）
-  - 待制作：`04 巴纳姆效应` → `05 证实偏差` → `06 达克效应` → `07 损失厌恶`
+  - 本地成片：`04 巴纳姆效应`（`ep04-barnum-effect-v3/`，76.63s，封面和正片共用 film.js，前两版保留在 `ep04-barnum-effect/` 和 `ep04-barnum-effect-v2/`）
+  - `05 证实偏差` 第三版已在本地完成（`ep05-confirmation-bias-v3/`，76.63 秒）。前两版保留在 `ep05-confirmation-bias/` 和 `ep05-confirmation-bias-v2/`。
+  - 待制作 `06 达克效应` → `07 损失厌恶`
+  - 每集独立成篇。首次观看的观众也能理解本集的开场、案例和结论。
 - **系列二《数学反常识》**（无限连载，不设集数编号）：
   - 已完成：《加百列号角》（`series02-math-paradox/ep01-gabriels-horn/`，78.8s）
-  - 后续选题池（按讨论顺序随选随更）：体检“假阳性”陷阱、布雷斯悖论、帕隆多悖论、巴拿赫-塔斯基分球悖论、辛普森悖论等
+  - 《巴拿赫–塔斯基悖论》第四版在 `series02-math-paradox/ep02-banach-tarski-v4/`，61.73 秒。配对完成后光点汇回双球，末句回应开场，音乐和画面渐隐。`review/ending.mp4` 可单独预览片尾。
+  - 《巴拿赫–塔斯基悖论》第三版在 `series02-math-paradox/ep02-banach-tarski-v3/`，55.37 秒。蓝色球体上的无限队伍退一步补回空位，镜头追向队尾。结尾对比有限与无限的配对。前两版分别保留在 `series02-math-paradox/ep02-banach-tarski/` 和 `series02-math-paradox/ep02-banach-tarski-v2/`。
+  - 《布雷斯悖论》试片在 `series02-math-paradox/ep03-braess/`。开场 8.6 秒见 `review/hook.mp4`，完整试片 57.5 秒见 `renders/final.mp4`。4000 辆车是教材模型设定。
+  - 后续选题池（按讨论顺序随选随更）：体检“假阳性”陷阱、帕隆多悖论、辛普森悖论等
 - 本次任务：
-  1. 先检查本机是否已全局安装 `vibe-knowledge-film` skill（含 `.venv`、Playwright + Chrome、`ffmpeg`/`ffprobe`、引擎字体 `engine/fonts/`；若未安装请先全局安装配置好）。
+  1. Windows 按 README 的 Windows x64 快速开始配置项目内引擎，使用 render.cmd。macOS 先检查本机是否已全局安装 `vibe-knowledge-film` skill（含 `.venv`、Playwright + Chrome、`ffmpeg`/`ffprobe`、引擎字体 `engine/fonts/`；若未安装请先全局安装配置好）。
   2. 等我指定做「系列一第 X 集」还是「系列二新选题」后，在对应目录新建独立工程（不改动已完结目录）。
 
 ### 2. 必须严格遵守的创作与视觉铁律
@@ -61,7 +68,7 @@
    - 渲染后逐张看图确认视觉主体完整在安全边距内、无物理错位、无字图遮挡；
 3. 4 个**包含前缀在内严格 ≤30 字**（如带 `七大认知陷阱04|` 占 9 字，则后半句含标点/数字限 ≤21 字）的抖音高点击率标题 + 抖音短简介 + 3–5 个精准抖音话题标签（含 `#vibe知识大赏`）+ **首评置顶互动文案**。
 
-请先检查本地环境，然后问我这次要开 **系列一第 4 集《巴纳姆效应》** 还是 **系列二《数学反常识》的新选题**！
+请先检查本地环境，然后问我这次要开 **系列一第 6 集《达克效应》** 还是 **系列二《数学反常识》的新选题**！
 ````
 
 ---
@@ -69,6 +76,8 @@
 ## 二、新电脑环境快速部署清单
 
 在新电脑拉取本仓库后，执行以下检查即可开干（以 macOS / Linux 为例）：
+
+Windows 请按 README 配置，以下全局安装步骤适用于 macOS。
 
 1. **全局安装 `vibe-knowledge-film` skill**（主渲染引擎，建议放在全局技能目录而非项目仓库）：
    - 推荐全局目录：`~/.gemini/config/skills/vibe-knowledge-film`（或新电脑对应的 AI Agent 全局 skill 路径）。
@@ -80,7 +89,7 @@
 3. **确认 `ffmpeg` 与 `ffprobe` 在 `PATH` 中**（macOS Homebrew 默认在 `/opt/homebrew/bin/`）：
    - 运行 `engine/render.py` 时若报找不到 `ffmpeg`，在命令前加上 `PATH="/opt/homebrew/bin:$PATH"`。
 4. **封面脚本路径约定**：
-   - 各集的 `make_cover.py` 会把 `/engine/` 映射到本地全局 skill 的 `engine/` 目录；如新电脑 skill 路径不是 `/Users/yorenz/.gemini/config/skills/vibe-knowledge-film/engine`，让 AI 顺手改一下 `ENGINE = Path(...)` 即可。
+   - 封面脚本优先使用项目内的 `.venv/vibe-knowledge-film/engine`，其次使用用户目录下的 `.gemini/config/skills/vibe-knowledge-film/engine`。
 
 ---
 
@@ -102,17 +111,15 @@
 
 ## 四、后续选题弹药库（供开聊参考）
 
-### 系列一：《七大认知陷阱》（待做 04–07）
-* **04 巴纳姆效应（Barnum Effect）**：1948 Bertram Forer 课堂“一模一样的人格测试”实验（4.26 / 5 分）+ 星座/MBTI/AI 算命读心术。
-* **05 证实偏差（Confirmation Bias）**：1960 Peter Wason「2–4–6」数字规则实验 + 信息茧房/炒股只看利好。
+### 系列一：《七大认知陷阱》（待做 06–07）
+* **04 巴纳姆效应（Barnum Effect）** 已完成。福勒 1949 年论文表 I 的测试评分中，39 人有 38 人给出 4 或 5 分。见 [分镜及出处](ep04-barnum-effect-v3/storyboard.md)。
+* **05 证实偏差（Confirmation Bias）** 已完成。由哥伦比亚号事故调查中的决策过程切入，再用马德里指纹误认和耳机评论展示证据取舍。见 [分镜及出处](ep05-confirmation-bias-v3/storyboard.md)。
 * **06 达克效应（Dunning–Kruger Effect）**：1995 McArthur Wheeler 往脸上抹柠檬汁抢银行案 + “愚昧之巅”到“绝望之谷”。
 * **07 损失厌恶（Loss Aversion）**：Kahneman & Tversky 前景理论（痛感约 `2.25×` 快乐）+ 职业高尔夫保帕 vs 抓鸟数据（Pope & Schweitzer 2011 *AER*）+ 自动续费/亏钱死扛。
 
 ### 系列二：《数学反常识》（无限连载选题池，不设集数）
 * **体检“假阳性”陷阱（贝叶斯基准率谬误）**：99% 准确率的检测仪，查出阳性后真实患病概率往往不到 10%。
-* **布雷斯悖论（Braess's Paradox）**：在拥堵路网里免费加修一条捷径，为什么所有人的通勤时间反而集体变长？
 * **帕隆多悖论（Parrondo's Paradox）**：两个单玩长期必输的游戏，按特定顺序交替着玩，期望收益竟然逆转为稳赢？
-* **巴拿赫-塔斯基分球悖论（Banach–Tarski Paradox）**：把一个实心球体切成有限几块重新拼装，为什么能变出两个和原来一样大的实心球？
 * **其他备选**：辛普森悖论（分组全赢合并全输）、蒙提霍尔三门问题、生日悖论、希尔伯特无限旅馆。
 
 ---
