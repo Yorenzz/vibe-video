@@ -12,14 +12,16 @@ PROJECT = Path(__file__).resolve().parent
 ROOT = PROJECT.parent
 OUT = PROJECT / "renders"
 BGM = ROOT / ".agents/skills/vibe-knowledge/assets/music/vibe-bgm.m4a"
-ENGINE = ROOT / ".venv/vibe-knowledge-film/engine"
+LOCAL_ENGINE = ROOT / ".venv/vibe-knowledge-film/engine"
+GLOBAL_ENGINE = Path.home() / ".gemini/config/skills/vibe-knowledge-film/engine"
+ENGINE = LOCAL_ENGINE if LOCAL_ENGINE.exists() else GLOBAL_ENGINE
 sys.path.insert(0, str(ENGINE))
 if sys.platform == "win32":
     import render_win as renderer
 else:
     import render as renderer
 
-FFMPEG = str(ROOT / ".venv/Scripts/ffmpeg.exe") if sys.platform == "win32" else shutil.which("ffmpeg")
+FFMPEG = str(ROOT / ".venv/Scripts/ffmpeg.exe") if sys.platform == "win32" else (shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg")
 FF = [FFMPEG, "-hide_banner", "-v", "error", "-y"]
 FPS = 30
 TOTAL = 2299

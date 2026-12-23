@@ -3,7 +3,9 @@ from pathlib import Path
 import sys
 
 PROJECT = Path(__file__).resolve().parent
-sys.path.insert(0, str(PROJECT.parent / ".venv/vibe-knowledge-film/engine"))
+LOCAL_ENGINE = PROJECT.parent / ".venv/vibe-knowledge-film/engine"
+GLOBAL_ENGINE = Path.home() / ".gemini/config/skills/vibe-knowledge-film/engine"
+sys.path.insert(0, str(LOCAL_ENGINE if LOCAL_ENGINE.exists() else GLOBAL_ENGINE))
 if sys.platform == "win32":
     import render_win as renderer
 else:

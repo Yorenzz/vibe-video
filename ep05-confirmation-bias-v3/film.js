@@ -753,7 +753,7 @@ const forenScene=(()=>{
   }
   const k=E(t,2.04,2.3);
   if(k)fade(k,()=>imprint(1320,670,1.31-.31*k,'四人全部误认'));
-  finish(t<2.12?'三名 FBI 鉴定员，加上法院指定的专家，':'都认定指纹属于一名美国律师。',cream,t<2.12?61:72)
+  finish(t<2.12?'一年后马德里爆炸案，四名专家':'一口咬定指纹属于一名美国律师。',cream,67)
  }
  function custody(t){
   const k=E(t,4.25,4.66);
@@ -815,12 +815,12 @@ const forenScene=(()=>{
     }
    }))
   }
-  finish(t<8.5?'起初，鉴定员标出了七处特征。':
-   t<10.62?'看过律师的指纹，他重新解读了五处。':
-   t<12.75?'五处都变得更像律师的指纹了。':
-   t<14.62?'西班牙警方查明，指纹另有其主。':
-   t<17?'改过的五处里，四处原本就看对了。':
-   '指纹没变，变的是鉴定员的判断。',j===3?gold:cream,65)
+  finish(t<8.5?'起初，鉴定员标出七处特征。':
+   t<10.62?'看过律师指纹后，他改判了五处。':
+   t<12.75?'五处全被改得更像律师了。':
+   t<14.85?'后来查明，指纹另有其主。':
+   t<17?'改过的五处里，四处原本就对！':
+   '指纹没变，变的是心里的答案。',j===3?gold:cream,66)
  }
  function draw(t){
   material();desk(t+21);
@@ -963,7 +963,7 @@ function review(x,y,s,j,u,dual=false){
 }
 
 function profile(u){
- const k=E(u,1.60,1.94);if(!k)return;
+ const k=E(u,1.95,2.28);if(!k)return;
  fade(k,()=>group(1315,465,.94+.06*k,0,()=>{
   round(0,0,956,529,28,'#f3e1bc','#b8854d',6);
   portraitIcon(-344,-148,1);
@@ -993,7 +993,7 @@ function profile(u){
   }
   }
   photos();
-  const p=E(u,2.04,3.86),lx=-290+561*p,ly=64+16*sin(u*6);
+  const p=E(u,2.32,3.98),lx=-290+561*p,ly=64+16*sin(u*6);
   c.save();c.beginPath();c.arc(lx,ly,82,0,tau);c.clip();
   group(lx,ly,1.56,0,()=>{c.translate(-lx,-ly);photos()});c.restore();
   group(lx,ly,1,-.32,()=>{
@@ -1023,11 +1023,11 @@ function shopping(t){
    finish('这副降噪耳机，你已经想买了。')
   }else{
    const j=t<55.36?0:1,b=t-(j?55.36:51.11);
-   txt(j&&b>=1.65?'他晒过实物吗？':'地铁通勤评价',1315,106,64,white,700);
+   txt(j&&b>=2.00?'他晒过实物吗？':'地铁通勤评价',1315,106,64,white,700);
    rule(1315,161,693);
-   review(1315,465+30*(1-E(b,0,.21)),1,j,j?b:b*.702);
+   review(1315,465+30*(1-E(b,0,.21)),1,j,j?b*.78:b*.702);
    if(j)profile(b);
-   finish(j?(b<1.8?'「这人真用过吗？」':'你点进他的主页，翻起了照片。'):(b<1.91?'一条好评，你顺手点了赞。':'「看吧，我就知道没选错。」'))
+   finish(j?(b<2.05?'一条差评：「这人真用过吗？」':'你立刻点进主页，翻起了照片。'):(b<1.91?'一条好评，你顺手点了赞。':'「看吧，我就知道没选错。」'))
   }
  }else{
   const b=t-59.61;
@@ -1129,7 +1129,7 @@ function closing(u){
   c.shadowBlur=0;
   rule(960,448,940);
   shipFly(867+150*E(a,0,4.25),629,.59,-.062,a,false);
-  finish(a<1.79?'这就是证实偏差。':'什么证据，能让我改主意？',a<1.79?cream:gold,77)
+  finish(a<1.79?'这就是证实偏差。':'你上次改变主意，靠的是什么证据？',a<1.79?cream:gold,72)
  }
 }
 window.paintCover=(canvas,w,h)=>{
