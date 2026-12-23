@@ -83,7 +83,8 @@ vibe-video/
     ├── ep02-banach-tarski-v3/        # 《巴拿赫–塔斯基悖论》55.37 秒第三版，蓝色球体和无限队伍
     ├── ep02-banach-tarski-v4/        # 《巴拿赫–塔斯基悖论》61.73 秒第四版，光点汇成双球收尾
     ├── ep03-braess/                  # 《布雷斯悖论》57.5 秒试片，城市路网和导航选路
-    └── ep03-braess-v2/               # 《布雷斯悖论》78.80 秒 v2 爆款升级版（首尔清溪川 + 纽约 42 街 + 直观外环短跨桥路网模型 + 现实内卷升维）
+    ├── ep03-braess-v2/               # 《布雷斯悖论》78.80 秒 v2 爆款升级版（首尔清溪川 + 纽约 42 街 + 直观外环短跨桥路网模型 + 现实内卷升维）
+    └── ep04-false-positive-9x16/     # 《体检“假阳性”陷阱》9:16 竖屏 53.50 秒实验版（万人矩阵 + Gasolina DJ Remix 精准卡点）
 ```
 
 ---
@@ -112,7 +113,7 @@ vibe-video/
 |---|---|---|---|---|
 | 加百列号角 | 已完成（本地/抖音成片） | 78.8s | 1641 托里拆利旋转体 `y = 1/x` 体积 `π` 有限但表面积 `∞` 无限的“油漆桶悖论” | [storyboard](series02-math-paradox/ep01-gabriels-horn/storyboard.md) · [3:4封面](series02-math-paradox/ep01-gabriels-horn/renders/cover_3x4.png) · [4:3封面](series02-math-paradox/ep01-gabriels-horn/renders/cover_4x3.png) · [预览总表](series02-math-paradox/ep01-gabriels-horn/review/sheet.jpg) |
 | 巴拿赫–塔斯基悖论 | 第四版 | 61.73s | 从球面拿走一个点，沿着没有尽头的队伍寻找空位，再回到两个等大的球 | [第四版分镜](series02-math-paradox/ep02-banach-tarski-v4/storyboard.md) · [封面与发布文案](series02-math-paradox/ep02-banach-tarski-v4/publish.md) · [预览总表](series02-math-paradox/ep02-banach-tarski-v4/review/sheet.jpg) · [片尾](series02-math-paradox/ep02-banach-tarski-v4/review/ending.jpg) · [第三版](series02-math-paradox/ep02-banach-tarski-v3/storyboard.md) · [第二版](series02-math-paradox/ep02-banach-tarski-v2/storyboard.md) · [初版及数学说明](series02-math-paradox/ep02-banach-tarski/storyboard.md) |
-| 体检“假阳性”陷阱 | 待制作 | — | 无限连载选题池（贝叶斯基准率悖论） | — |
+| 体检“假阳性”陷阱 | 已完成 9:16 竖屏（本地成片） | 53.50s | 9:16 竖屏满屏实验版：1978 哈佛医学院测试（NEJM）+ 10,000 人激光扫阵 + 110 阳性聚拢（9.02%）+ 二次复查反转（90.75%），精准卡点《Gasolina》DJ Remix | [分镜](series02-math-paradox/ep04-false-positive-9x16/storyboard.md) · [3:4封面](series02-math-paradox/ep04-false-positive-9x16/renders/cover_3x4.png) · [4:3封面](series02-math-paradox/ep04-false-positive-9x16/renders/cover_4x3.png) · [9:16封面](series02-math-paradox/ep04-false-positive-9x16/renders/cover_9x16.png) · [预览总表](series02-math-paradox/ep04-false-positive-9x16/review/sheet.jpg) · [发布文案](series02-math-paradox/ep04-false-positive-9x16/publish.md) |
 | 布雷斯悖论 | 已完成 v2（本地成片） | 78.80s | 2003 首尔清溪川拆高架 + 1990 纽约 42 街封路 + 1968 直观外环短跨桥 4000 车模型（65→80→85→65 分钟）+ 现实内卷升维 | [v2 分镜](series02-math-paradox/ep03-braess-v2/storyboard.md) · [3:4封面](series02-math-paradox/ep03-braess-v2/renders/cover_3x4.png) · [4:3封面](series02-math-paradox/ep03-braess-v2/renders/cover_4x3.png) · [预览总表](series02-math-paradox/ep03-braess-v2/review/sheet.jpg) · [发布文案](series02-math-paradox/ep03-braess-v2/publish.md) · [原 57.5s 试片](series02-math-paradox/ep03-braess/storyboard.md) |
 | 帕隆多悖论 | 待制作 | — | 无限连载选题池（两个必输游戏轮流玩反而必赢） | — |
 
