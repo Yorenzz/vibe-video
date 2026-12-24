@@ -74,6 +74,7 @@ vibe-video/
 ├── ep05-confirmation-bias/           # 第 5 集《证实偏差》76.63 秒初版
 ├── ep05-confirmation-bias-v2/        # 第 5 集《证实偏差》68.13 秒第二版，验数机、疑邻盗斧与耳机评论
 ├── ep05-confirmation-bias-v3/        # 第 5 集《证实偏差》76.63 秒第三版，哥伦比亚号、马德里指纹案与耳机评论
+├── ep06-dunning-kruger/              # 第 6 集《达克效应》76.63 秒，山脚拉远群山奇观、1995 柠檬汁银行案、1999 原论文 Study 2/4 数据与驾照/职场对照
 └── series02-math-paradox/            # 系列二《数学反常识》（无限连载、不设集数）
     ├── style-board/                  # 风格定调对比板（A 暗夜观测仪 vs B 普鲁士蓝图）
     ├── ep01-gabriels-horn/           # 《加百列号角》（源码 + 78.8s 分镜 + 三版封面 + review 预览）
@@ -91,7 +92,7 @@ vibe-video/
 
 ## 系列一：《七大认知陷阱》
 
-> 全系列 7 集，每集独立成篇。统一使用暖胡桃木、羊皮纸与鎏金色，封面和片尾保留 `0X / 07` 进度条。第 3 至 5 集使用《We Never》配乐，无合成音效。
+> 全系列 7 集，每集独立成篇。统一使用暖胡桃木、羊皮纸与鎏金色，封面和片尾保留 `0X / 07` 进度条。第 3 至 6 集使用《We Never》配乐，无合成音效。
 
 | 集数 | 主题 | 状态 | 时长 | 核心案例 | 分镜与封面 |
 |---|---|---|---|---|---|
@@ -100,7 +101,7 @@ vibe-video/
 | 03 | 锚定效应 | 已完成（本地/抖音成片） | 95.8s | 1978 纽约第五大道黑珍珠案 + 2006 德国 52 名法律专家掷灌铅骰子（5.28 vs 7.81 月）+ 1974 *Science* 转盘 + 2010 乔布斯 `$999→$499` + 1998 超市限购 12 罐 | [storyboard](ep03-anchoring-effect/storyboard.md) · [3:4封面](ep03-anchoring-effect/renders/cover_3x4.png) · [4:3封面](ep03-anchoring-effect/renders/cover_4x3.png) · [预览总表](ep03-anchoring-effect/review/sheet.jpg) |
 | 04 | 巴纳姆效应 | 本地成片 | 76.63s | 发错的星座与 MBTI 报告、三次邀约、福勒课堂实验、选牌自测 | [分镜](ep04-barnum-effect-v3/storyboard.md) · [3:4 封面](ep04-barnum-effect-v3/renders/cover_3x4.png) · [预览总表](ep04-barnum-effect-v3/review/sheet.jpg) · [发布文案](ep04-barnum-effect-v3/publish.md) |
 | 05 | 证实偏差 | 本地成片 | 76.63s | 哥伦比亚号、马德里列车爆炸案指纹误认、地铁降噪耳机评价 | [分镜](ep05-confirmation-bias-v3/storyboard.md) · [3:4 封面](ep05-confirmation-bias-v3/renders/cover_3x4.png) · [预览总表](ep05-confirmation-bias-v3/review/sheet.jpg) · [发布文案](ep05-confirmation-bias-v3/publish.md) |
-| 06 | 达克效应 | 待制作 | — | 规划中 | — |
+| 06 | 达克效应 | 已完成（本地成片） | 76.63s | 山脚拉远群山奇观 + 1995 柠檬汁抢银行案 + 1999 原论文 Study 2（12% vs 68%）/ Study 4 培训反转 + 驾照/职场对照 + 达尔文 1871 原句 | [分镜](ep06-dunning-kruger/storyboard.md) · [3:4封面](ep06-dunning-kruger/renders/cover_3x4.png) · [4:3封面](ep06-dunning-kruger/renders/cover_4x3.png) · [预览总表](ep06-dunning-kruger/review/sheet.jpg) · [发布文案](ep06-dunning-kruger/publish.md) |
 | 07 | 损失厌恶 | 待制作 | — | 规划中 | — |
 
 ---
