@@ -75,6 +75,7 @@ vibe-video/
 ├── ep05-confirmation-bias-v2/        # 第 5 集《证实偏差》68.13 秒第二版，验数机、疑邻盗斧与耳机评论
 ├── ep05-confirmation-bias-v3/        # 第 5 集《证实偏差》76.63 秒第三版，哥伦比亚号、马德里指纹案与耳机评论
 ├── ep06-dunning-kruger/              # 第 6 集《达克效应》76.63 秒，山脚拉远群山奇观、1995 柠檬汁银行案、1999 原论文 Study 2/4 数据与驾照/职场对照
+├── ep07-loss-aversion/               # 第 7 集《损失厌恶》（终章）76.63 秒，黄铜天平猛倾、1979 前景理论曲线、1990 康奈尔马克杯、远古篝火与 DNA 锁、VIP 弹窗/炒股 K 线与全系列七枚徽章收官
 └── series02-math-paradox/            # 系列二《数学反常识》（无限连载、不设集数）
     ├── style-board/                  # 风格定调对比板（A 暗夜观测仪 vs B 普鲁士蓝图）
     ├── ep01-gabriels-horn/           # 《加百列号角》（源码 + 78.8s 分镜 + 三版封面 + review 预览）
@@ -92,7 +93,7 @@ vibe-video/
 
 ## 系列一：《七大认知陷阱》
 
-> 全系列 7 集，每集独立成篇。统一使用暖胡桃木、羊皮纸与鎏金色，封面和片尾保留 `0X / 07` 进度条。第 3 至 6 集使用《We Never》配乐，无合成音效。
+> 全系列 7 集已全篇完结，每集独立成篇。统一使用暖胡桃木、羊皮纸与鎏金色，封面和片尾保留 `0X / 07` 进度条（第 7 集全满点亮）。第 3 至 7 集使用《We Never》配乐，无合成音效。
 
 | 集数 | 主题 | 状态 | 时长 | 核心案例 | 分镜与封面 |
 |---|---|---|---|---|---|
@@ -102,7 +103,7 @@ vibe-video/
 | 04 | 巴纳姆效应 | 本地成片 | 76.63s | 发错的星座与 MBTI 报告、三次邀约、福勒课堂实验、选牌自测 | [分镜](ep04-barnum-effect-v3/storyboard.md) · [3:4 封面](ep04-barnum-effect-v3/renders/cover_3x4.png) · [预览总表](ep04-barnum-effect-v3/review/sheet.jpg) · [发布文案](ep04-barnum-effect-v3/publish.md) |
 | 05 | 证实偏差 | 本地成片 | 76.63s | 哥伦比亚号、马德里列车爆炸案指纹误认、地铁降噪耳机评价 | [分镜](ep05-confirmation-bias-v3/storyboard.md) · [3:4 封面](ep05-confirmation-bias-v3/renders/cover_3x4.png) · [预览总表](ep05-confirmation-bias-v3/review/sheet.jpg) · [发布文案](ep05-confirmation-bias-v3/publish.md) |
 | 06 | 达克效应 | 已完成（本地成片） | 76.63s | 山脚拉远群山奇观 + 1995 柠檬汁抢银行案 + 1999 原论文 Study 2（12% vs 68%）/ Study 4 培训反转 + 驾照/职场对照 + 达尔文 1871 原句 | [分镜](ep06-dunning-kruger/storyboard.md) · [3:4封面](ep06-dunning-kruger/renders/cover_3x4.png) · [4:3封面](ep06-dunning-kruger/renders/cover_4x3.png) · [预览总表](ep06-dunning-kruger/review/sheet.jpg) · [发布文案](ep06-dunning-kruger/publish.md) |
-| 07 | 损失厌恶 | 待制作 | — | 规划中 | — |
+| 07 | 损失厌恶 | 已完成（终章 · 本地成片） | 76.63s | 黄铜天平猛倾（+100 vs -100）+ 抛硬币赌注阶梯 + 1979 前景理论价值曲线（λ≈2.25）+ 1990 康奈尔马克杯（$2.87 vs $7.12）+ 远古口粮与 DNA 锁 + VIP 弹窗/炒股 K 线 + 全系列七枚徽章收官 | [分镜](ep07-loss-aversion/storyboard.md) · [3:4封面](ep07-loss-aversion/renders/cover_3x4.png) · [4:3封面](ep07-loss-aversion/renders/cover_4x3.png) · [预览总表](ep07-loss-aversion/review/sheet.jpg) · [发布文案](ep07-loss-aversion/publish.md) |
 
 ---
 
